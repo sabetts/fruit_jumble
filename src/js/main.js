@@ -1,0 +1,960 @@
+(function (global) {
+  'use strict';
+
+  const SI = (global.ShakeIt = global.ShakeIt || {});
+  const engine = SI.engine;
+  const tiers = SI.tiers;
+  const { WORLD, CONFIG } = engine;
+
+  const BEST_KEY = 'shakeit.best.v1';
+  const MUTE_KEY = 'shakeit.muted.v1';
+  // The engine timer starts immediately, but the loud "clear the line" warning appears after a beat
+  // so a one-frame bob above the rim does not flash the pill and red pulse. One shared constant
+  // lives in the renderer (single source of truth for UI danger presentation).
+  const DANGER_PILL_THRESHOLD = SI.render.DANGER_VISIBLE_AFTER;
+  // Dragging this many CSS pixels from the press point reaches full tilt.
+  const DRAG_RANGE_PX = 66;
+  // Device tilt in degrees from the neutral hold to reach full tilt.
+  const SENSOR_RANGE_DEG = 28;
+  // How quickly the smoothed tilt input follows the target (per second).
+  const TILT_SMOOTH_RATE = 16;
+  const SENSOR_STALE_MS = 900;
+
+  const $ = (id) => document.getElementById(id);
+
+  function clamp(value, lo, hi) {
+    return value < lo ? lo : value > hi ? hi : value;
+  }
+
+  function readStorage(key) {
+    try {
+      return global.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStorage(key, value) {
+    try {
+      global.localStorage.setItem(key, value);
+    } catch {
+      /* private mode / file URLs may block storage; the game still works */
+    }
+  }
+
+  function formatClock(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function boot() {
+    const params = new URLSearchParams(global.location.search || '');
+    const debugMode = params.get('debug') === '1';
+    const seedParam = params.has('seed') ? params.get('seed') : null;
+    const reduceQuery = global.matchMedia ? global.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+    const el = {
+      app: $('app'),
+      hud: $('hud'),
+      stage: $('stage'),
+      canvas: $('game'),
+      score: $('score'),
+      best: $('best'),
+      nextCard: $('next-card'),
+      nextName: $('next-name'),
+      batchNum: $('batch-num'),
+      menuBtn: $('btn-menu'),
+      soundButtons: Array.from(document.querySelectorAll('.sound-toggle')),
+      overlay: $('overlay'),
+      cards: { start: $('card-start'), menu: $('card-menu'), over: $('card-over') },
+      playBtn: $('btn-play'),
+      resumeBtn: $('btn-resume'),
+      restartBtn: $('btn-restart'),
+      restartLabel: $('restart-label'),
+      againBtn: $('btn-again'),
+      danger: $('danger'),
+      dangerTime: $('danger-time'),
+      dangerFill: $('danger-fill'),
+      hint: $('hint'),
+      ladder: $('ladder-canvas'),
+      overScore: $('over-score'),
+      overSummary: $('over-summary'),
+      overBest: $('over-best'),
+      overBiggest: $('over-biggest'),
+      overBatches: $('over-batches'),
+      overBatchesWord: $('over-batches-word'),
+      overTime: $('over-time'),
+      overFruit: $('over-fruit'),
+      newBest: $('new-best'),
+      live: $('live')
+    };
+
+    const renderer = SI.render.createRenderer({ canvas: el.canvas });
+    const fx = SI.fx.createFx({ reducedMotion: !!(reduceQuery && reduceQuery.matches) });
+    const audio = SI.audio.createAudio();
+
+    let state = null;
+    let overlayScreen = 'start';
+    let best = Math.max(0, parseInt(readStorage(BEST_KEY) || '0', 10) || 0);
+    let bestAtStart = best;
+    let muted = readStorage(MUTE_KEY) === '1';
+    let dragging = false;
+    let dragPointerId = null;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragTiltX = 0;
+    let dragTiltY = 0;
+    const heldKeys = new Set();
+    let currentTiltX = 0;
+    let currentTiltY = 0;
+    let hintDismissed = false;
+    // Sensor state: calibrate the neutral hold on the first event after Play/Resume.
+    let sensorListening = false;
+    let sensorBaseline = null;
+    let sensorLive = false;
+    let sensorTiltX = 0;
+    let sensorTiltY = 0;
+    let sensorLastAt = 0;
+    // Debug setTilt holds its value until the player touches an input or starts a new game.
+    let debugTiltLock = false;
+    let debugTiltX = 0;
+    let debugTiltY = 0;
+    let lastFrame = 0;
+    let smoothedFps = 60;
+    let lastDebugUpdate = 0;
+    let debugHandle = null;
+    let debugRunCounter = 0;
+    let debugFrozen = false;
+    let keyboardModality = false;
+    let restartArmed = false;
+    let restartArmedTimer = 0;
+
+    function resetRestartConfirm() {
+      if (restartArmedTimer) clearTimeout(restartArmedTimer);
+      restartArmedTimer = 0;
+      restartArmed = false;
+      if (el.restartLabel) el.restartLabel.textContent = 'Start over';
+      if (el.restartBtn) el.restartBtn.classList.remove('is-armed');
+    }
+
+    const lastUi = { score: null, best: null, nextText: null, batch: null, status: null };
+    let lastDangerVisible = null;
+    let lastHintVisible = null;
+
+    audio.setMuted(muted);
+
+    function focusElement(node) {
+      if (!node) return;
+      try {
+        node.focus({ preventScroll: true });
+      } catch {
+        try {
+          node.focus();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    function isButtonTarget(target) {
+      return !!(target && target.closest && target.closest('button, a, input, select, textarea'));
+    }
+
+    function randomSeed() {
+      return 'game-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function setModality(useKeyboard) {
+      if (keyboardModality === useKeyboard) return;
+      keyboardModality = useKeyboard;
+      el.app.classList.toggle('kbd', keyboardModality);
+    }
+
+    function syncMuteUi() {
+      // SVG elements do not reflect the `hidden` IDL property, so toggle the attribute.
+      // Every card with a sound control (start, menu, over) shares the same state.
+      for (const button of el.soundButtons) {
+        button.querySelectorAll('.sound-on-icon').forEach((icon) => icon.toggleAttribute('hidden', muted));
+        button.querySelectorAll('.sound-off-icon').forEach((icon) => icon.toggleAttribute('hidden', !muted));
+        // Constant label + aria-pressed is the WAI-ARIA toggle-button pattern; pressed means muted.
+        button.setAttribute('aria-pressed', muted ? 'true' : 'false');
+        button.setAttribute('aria-label', 'Mute sound');
+        button.title = muted ? 'Unmute sound (M)' : 'Mute sound (M)';
+        button.querySelectorAll('.sound-label').forEach((label) => {
+          label.textContent = muted ? 'Sound off' : 'Sound on';
+        });
+      }
+    }
+
+    function toggleMute() {
+      muted = !muted;
+      audio.setMuted(muted);
+      writeStorage(MUTE_KEY, muted ? '1' : '0');
+      syncMuteUi();
+      if (el.live) el.live.textContent = muted ? 'Sound off' : 'Sound on';
+    }
+
+    function syncBest() {
+      if (state && state.score > best) {
+        best = state.score;
+        writeStorage(BEST_KEY, String(best));
+      }
+    }
+
+    function syncBodyStatus() {
+      el.app.dataset.status = state ? state.status : 'ready';
+      el.menuBtn.disabled = !state || state.status !== 'playing';
+      el.menuBtn.setAttribute('aria-expanded', overlayScreen === 'menu' ? 'true' : 'false');
+    }
+
+    function updateHud(force) {
+      if (!state) return;
+      if (force || lastUi.score !== state.score) {
+        el.score.textContent = String(state.score);
+        lastUi.score = state.score;
+      }
+      if (force || lastUi.best !== best) {
+        el.best.textContent = String(best);
+        lastUi.best = best;
+      }
+      const ready = state.status === 'ready';
+      const remaining = state.status === 'over' || ready ? 0 : Math.max(0, state.nextBatchTimer);
+      const nextText = ready ? '\u2014' : remaining.toFixed(1) + 's';
+      if (force || lastUi.nextText !== nextText) {
+        el.nextName.textContent = nextText;
+        lastUi.nextText = nextText;
+      }
+      const batch = state.batches;
+      if (force || lastUi.batch !== batch) {
+        el.batchNum.textContent = ready ? '\u2013' : String(batch);
+        lastUi.batch = batch;
+      }
+      if (el.nextCard) {
+        el.nextCard.setAttribute(
+          'aria-label',
+          ready ? 'Next batch' : `Batch ${batch}, next batch in ${remaining.toFixed(1)} seconds`
+        );
+      }
+      if (force || lastUi.status !== state.status) {
+        syncBodyStatus();
+        lastUi.status = state.status;
+      }
+    }
+
+    function updateDanger() {
+      const show = !!state && state.overfillTimer >= DANGER_PILL_THRESHOLD && state.status === 'playing';
+      if (lastDangerVisible !== show) {
+        el.danger.hidden = !show;
+        lastDangerVisible = show;
+      }
+      if (!show) return;
+      const remaining = Math.max(0, CONFIG.OVERFILL_GRACE - state.overfillTimer);
+      const text = remaining.toFixed(1) + 's';
+      if (el.dangerTime.textContent !== text) el.dangerTime.textContent = text;
+      const fraction = Math.max(0, Math.min(1, remaining / CONFIG.OVERFILL_GRACE));
+      el.dangerFill.style.transform = `scaleX(${fraction.toFixed(3)})`;
+    }
+
+    function updateHint() {
+      const show =
+        !!state &&
+        state.status === 'playing' &&
+        !hintDismissed &&
+        state.time < 6 &&
+        state.overfillTimer < DANGER_PILL_THRESHOLD;
+      if (lastHintVisible !== show) {
+        el.hint.classList.toggle('is-hidden', !show);
+        lastHintVisible = show;
+      }
+    }
+
+    function fillOverCard() {
+      syncBest();
+      const newBest = state.score > bestAtStart && state.score > 0;
+      const biggest = tiers.LIST[state.maxTier].name;
+      const duration = formatClock(state.time);
+      el.overScore.textContent = String(state.score);
+      el.overBest.textContent = String(best);
+      el.overBiggest.textContent = biggest;
+      el.overBatches.textContent = String(state.batches);
+      if (el.overBatchesWord) el.overBatchesWord.textContent = state.batches === 1 ? 'batch' : 'batches';
+      el.overTime.textContent = duration;
+      el.newBest.hidden = !newBest;
+      const summary = `Score ${state.score}. Best ${best}. Batches survived ${state.batches} in ${duration}. Biggest fruit ${biggest}.`;
+      el.overSummary.textContent = summary;
+      el.live.textContent = 'Game over. ' + summary;
+      renderer.drawPreview(el.overFruit, state.maxTier);
+    }
+
+    function showOverlay(name) {
+      overlayScreen = name || null;
+      resetRestartConfirm();
+      // Dialogs are modal: remove the HUD (stats/menu button) and canvas from the
+      // accessibility/focus tree while a card is open; the hint is hidden separately while
+      // dialogs are open. Every card carries its own actions (including its own sound toggle).
+      el.hud.inert = Boolean(name);
+      el.canvas.inert = Boolean(name);
+      el.menuBtn.setAttribute('aria-expanded', overlayScreen === 'menu' ? 'true' : 'false');
+      if (!name) {
+        el.overlay.hidden = true;
+        el.overlay.dataset.screen = 'none';
+        return;
+      }
+      el.overlay.hidden = false;
+      el.overlay.dataset.screen = name;
+      for (const key of Object.keys(el.cards)) {
+        el.cards[key].hidden = key !== name;
+      }
+      if (name === 'start') {
+        renderer.drawLadder(el.ladder);
+        focusElement(el.playBtn);
+      } else if (name === 'menu') {
+        focusElement(el.resumeBtn);
+      } else if (name === 'over') {
+        fillOverCard();
+        focusElement(el.againBtn);
+      }
+    }
+
+    function clearHeldInput() {
+      dragging = false;
+      dragPointerId = null;
+      dragTiltX = 0;
+      dragTiltY = 0;
+      heldKeys.clear();
+    }
+
+    function resetTiltInput() {
+      currentTiltX = 0;
+      currentTiltY = 0;
+      debugTiltLock = false;
+      sensorBaseline = null;
+      sensorLive = false;
+      sensorTiltX = 0;
+      sensorTiltY = 0;
+      sensorLastAt = 0;
+    }
+
+    function startNewGame(explicitSeed) {
+      let seed;
+      if (explicitSeed !== undefined && explicitSeed !== null) seed = explicitSeed;
+      else if (seedParam !== null) seed = seedParam;
+      else seed = randomSeed();
+
+      state = engine.createGame({ seed });
+      bestAtStart = best;
+      debugFrozen = false;
+      clearHeldInput();
+      resetTiltInput();
+      hintDismissed = false;
+      fx.clear();
+      lastDangerVisible = null;
+      lastHintVisible = null;
+      el.danger.hidden = true;
+      lastFrame = 0;
+
+      showOverlay('start');
+      updateHud(true);
+      updateDanger();
+      updateHint();
+      syncBodyStatus();
+    }
+
+    function restartRun() {
+      resetRestartConfirm();
+      startNewGame();
+      beginPlay();
+    }
+
+    // "Start over" discards the current run, so it takes two taps (or two clicks/Enter/Space)
+    // within three seconds; the first tap arms the button and re-labels it as a confirmation.
+    function onRestartClick() {
+      if (!restartArmed) {
+        restartArmed = true;
+        el.restartLabel.textContent = 'Tap again to start over';
+        el.restartBtn.classList.add('is-armed');
+        restartArmedTimer = setTimeout(resetRestartConfirm, 3000);
+        return;
+      }
+      restartRun();
+    }
+
+    // ---------- orientation sensor ----------
+    function onDeviceOrientation(event) {
+      const gamma = event && event.gamma;
+      const beta = event && event.beta;
+      if (typeof gamma !== 'number' || typeof beta !== 'number' || !Number.isFinite(gamma) || !Number.isFinite(beta)) {
+        return;
+      }
+      if (!sensorBaseline) {
+        // First event establishes the neutral hold; no tilt until the player actually leans.
+        sensorBaseline = { gamma, beta };
+        sensorTiltX = 0;
+        sensorTiltY = 0;
+        sensorLive = true;
+        sensorLastAt = performance.now();
+        return;
+      }
+      sensorTiltX = clamp((gamma - sensorBaseline.gamma) / SENSOR_RANGE_DEG, -1, 1);
+      sensorTiltY = clamp((beta - sensorBaseline.beta) / SENSOR_RANGE_DEG, -1, 1);
+      sensorLive = true;
+      sensorLastAt = performance.now();
+    }
+
+    function enableOrientation() {
+      if (sensorListening || typeof global.DeviceOrientationEvent === 'undefined') return;
+      sensorListening = true;
+      global.addEventListener('deviceorientation', onDeviceOrientation);
+    }
+
+    function requestOrientationPermission() {
+      const DOE = global.DeviceOrientationEvent;
+      if (!DOE) return;
+      if (typeof DOE.requestPermission === 'function') {
+        try {
+          const request = DOE.requestPermission();
+          if (request && typeof request.then === 'function') {
+            request
+              .then((result) => {
+                if (result === 'granted') enableOrientation();
+              })
+              .catch(() => {
+                /* denied or unavailable: drag and keyboard still work */
+              });
+          }
+        } catch {
+          /* permission request must not break play */
+        }
+      } else {
+        enableOrientation();
+      }
+    }
+
+    function beginPlay() {
+      if (!state || state.status !== 'ready') return;
+      engine.start(state);
+      clearHeldInput();
+      resetTiltInput();
+      hintDismissed = false;
+      requestOrientationPermission();
+      audio.unlock();
+      audio.play('start');
+      showOverlay(null);
+      lastFrame = 0;
+      updateHud(true);
+      updateHint();
+      syncBodyStatus();
+      focusElement(el.canvas);
+    }
+
+    function openMenu() {
+      if (!state || state.status !== 'playing' || overlayScreen) return;
+      engine.pause(state);
+      clearHeldInput();
+      syncBodyStatus();
+      showOverlay('menu');
+      updateDanger();
+      updateHint();
+      audio.play('pause');
+    }
+
+    function resumeGame() {
+      if (!state || state.status !== 'paused') return;
+      engine.resume(state);
+      clearHeldInput();
+      // Re-zero the neutral sensor hold so a changed posture does not yank the pile.
+      sensorBaseline = null;
+      sensorLive = false;
+      sensorTiltX = 0;
+      sensorTiltY = 0;
+      requestOrientationPermission();
+      audio.unlock();
+      showOverlay(null);
+      lastFrame = 0;
+      syncBodyStatus();
+      updateHud(true);
+      audio.play('resume');
+      focusElement(el.canvas);
+    }
+
+    function togglePause() {
+      if (state && state.status === 'playing') openMenu();
+      else if (state && state.status === 'paused') resumeGame();
+    }
+
+    function endGame() {
+      if (!state || overlayScreen === 'over') return;
+      clearHeldInput();
+      syncBest();
+      updateHud(true);
+      updateDanger();
+      updateHint();
+      showOverlay('over');
+      syncBodyStatus();
+    }
+
+    function handleEvents(events) {
+      if (!events || events.length === 0) return;
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[i];
+        if (ev.type === 'merge') {
+          fx.emitMerge(ev);
+          audio.play('merge', { tier: ev.tier, combo: fx.getChain() });
+          el.live.textContent = `Merged into ${tiers.LIST[ev.tier].name}. Plus ${ev.gained}. Score ${ev.score}.`;
+        } else if (ev.type === 'batch') {
+          audio.play('batch');
+          el.live.textContent = `Batch ${ev.index} incoming with ${ev.count} fruit.`;
+        } else if (ev.type === 'gameover') {
+          fx.emitGameOver();
+          audio.play('gameover');
+          endGame();
+          break;
+        }
+      }
+    }
+
+    // ---------- input ----------
+    function inBottomMargin(event) {
+      const rect = el.canvas.getBoundingClientRect();
+      const view = renderer.getView();
+      const worldBottom = rect.top + view.oy + WORLD.H * view.scale;
+      return event.clientY > worldBottom;
+    }
+
+    function onPointerDown(event) {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (!state || state.status !== 'playing' || overlayScreen) return;
+      // One active pointer owns the tilt. A second finger (or a stray palm) must not hijack it.
+      if (dragging) return;
+      if (event.isPrimary === false) return;
+      // A thumb resting in the bottom paper margin is not a tilt gesture.
+      if (inBottomMargin(event)) return;
+      audio.unlock();
+      debugTiltLock = false;
+      clearHeldInput();
+      dragging = true;
+      dragPointerId = event.pointerId;
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      try {
+        el.canvas.setPointerCapture(event.pointerId);
+      } catch {
+        /* pointer capture is best-effort */
+      }
+      focusElement(el.canvas);
+      event.preventDefault();
+    }
+
+    function onPointerMove(event) {
+      if (!state || state.status !== 'playing' || overlayScreen) return;
+      if (dragging && event.pointerId === dragPointerId) {
+        const dx = event.clientX - dragStartX;
+        const dy = event.clientY - dragStartY;
+        dragTiltX = clamp(dx / DRAG_RANGE_PX, -1, 1);
+        dragTiltY = clamp(dy / DRAG_RANGE_PX, -1, 1);
+        if (Math.abs(dragTiltX) > 0.15 || Math.abs(dragTiltY) > 0.15) hintDismissed = true;
+        event.preventDefault();
+      }
+    }
+
+    function onPointerUp(event) {
+      if (!dragging || event.pointerId !== dragPointerId) return;
+      dragging = false;
+      dragPointerId = null;
+      dragTiltX = 0;
+      dragTiltY = 0;
+      try {
+        el.canvas.releasePointerCapture(event.pointerId);
+      } catch {
+        /* ignore */
+      }
+      event.preventDefault();
+    }
+
+    function onPointerCancel(event) {
+      if (event.pointerId !== dragPointerId) return;
+      dragging = false;
+      dragPointerId = null;
+      dragTiltX = 0;
+      dragTiltY = 0;
+      try {
+        el.canvas.releasePointerCapture(event.pointerId);
+      } catch {
+        /* ignore */
+      }
+    }
+
+    function tiltKeyDirection(key) {
+      if (key === 'ArrowLeft' || key === 'a' || key === 'A') return [-1, 0];
+      if (key === 'ArrowRight' || key === 'd' || key === 'D') return [1, 0];
+      if (key === 'ArrowUp' || key === 'w' || key === 'W') return [0, -1];
+      if (key === 'ArrowDown' || key === 's' || key === 'S') return [0, 1];
+      return null;
+    }
+
+    function computeInputTarget(now) {
+      if (dragging) return { x: dragTiltX, y: dragTiltY };
+      let kx = 0;
+      let ky = 0;
+      for (const key of heldKeys) {
+        const dir = tiltKeyDirection(key);
+        if (!dir) continue;
+        kx += dir[0];
+        ky += dir[1];
+      }
+      if (kx !== 0 || ky !== 0) {
+        const len = Math.hypot(kx, ky) || 1;
+        return { x: kx / len, y: ky / len };
+      }
+      if (sensorLive && now - sensorLastAt <= SENSOR_STALE_MS) {
+        return { x: sensorTiltX, y: sensorTiltY };
+      }
+      if (debugTiltLock) return { x: debugTiltX, y: debugTiltY };
+      return { x: 0, y: 0 };
+    }
+
+    function trapFocus(event) {
+      const card = overlayScreen ? el.cards[overlayScreen] : null;
+      if (!card) return;
+      const scope = Array.from(card.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')).filter(
+        (node) => node.offsetParent !== null
+      );
+      if (scope.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const activeIndex = scope.indexOf(document.activeElement);
+      let nextIndex;
+      if (event.shiftKey) nextIndex = activeIndex <= 0 ? scope.length - 1 : activeIndex - 1;
+      else nextIndex = activeIndex === -1 || activeIndex === scope.length - 1 ? 0 : activeIndex + 1;
+      event.preventDefault();
+      focusElement(scope[nextIndex]);
+    }
+
+    function onKeyDown(event) {
+      const key = event.key;
+      const tiltDir = tiltKeyDirection(key);
+      // Auto-repeat may keep holding a tilt direction and Tab must stay inside an open dialog,
+      // but it must never machine-gun pause/mute toggles or other keys.
+      if (event.repeat && !tiltDir && key !== 'Tab') {
+        if (key === ' ' || key === 'Spacebar' || key === 'Enter') event.preventDefault();
+        return;
+      }
+      if (key === 'm' || key === 'M') {
+        toggleMute();
+        event.preventDefault();
+        return;
+      }
+
+      if (overlayScreen) {
+        if (key === 'Tab') {
+          trapFocus(event);
+        } else if ((key === 'Escape' || key === 'p' || key === 'P') && overlayScreen === 'menu') {
+          event.preventDefault();
+          resumeGame();
+        }
+        return;
+      }
+
+      if (!state) return;
+      if (tiltDir) {
+        clearHeldInput();
+        debugTiltLock = false;
+        heldKeys.add(key);
+        hintDismissed = true;
+        event.preventDefault();
+      } else if (key === 'p' || key === 'P' || key === 'Escape') {
+        event.preventDefault();
+        togglePause();
+      }
+    }
+
+    function onKeyUp(event) {
+      if (tiltKeyDirection(event.key)) heldKeys.delete(event.key);
+    }
+
+    function onWindowBlur() {
+      heldKeys.clear();
+      if (dragging) {
+        dragging = false;
+        dragPointerId = null;
+        dragTiltX = 0;
+        dragTiltY = 0;
+      }
+    }
+
+    function onResize() {
+      renderer.resize();
+      if (!state) return;
+      if (overlayScreen === 'start') renderer.drawLadder(el.ladder);
+      if (overlayScreen === 'over') renderer.drawPreview(el.overFruit, state.maxTier);
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden && state && state.status === 'playing') openMenu();
+      lastFrame = 0;
+    }
+
+    function onMotionPreferenceChange(event) {
+      fx.setReducedMotion(!!event.matches);
+    }
+
+    function debugText() {
+      const s = state;
+      const overfull = engine.countOverfull(s);
+      const g = engine.gravityDir(s.tiltX, s.tiltY);
+      return (
+        `fps ${smoothedFps.toFixed(0)}  status ${s.status}  t ${s.time.toFixed(2)}s  score ${s.score}  best ${best}\n` +
+        `bodies ${s.bodies.length}  overfull ${overfull}  overfill ${s.overfillTimer.toFixed(2)}/${CONFIG.OVERFILL_GRACE}  pending ${s.spawnQueue.length}\n` +
+        `batch ${s.batches}  next ${Math.max(0, s.nextBatchTimer).toFixed(2)}s  tilt ${s.tiltX.toFixed(2)},${s.tiltY.toFixed(2)}  g ${g.x.toFixed(2)},${g.y.toFixed(2)}\n` +
+        `merges ${s.merges}  seed ${s.seed}`
+      );
+    }
+
+    function snapshot() {
+      const s = state;
+      const g = engine.gravityDir(s.tiltX, s.tiltY);
+      return {
+        status: s.status,
+        time: +s.time.toFixed(4),
+        score: s.score,
+        best,
+        batches: s.batches,
+        merges: s.merges,
+        maxTier: s.maxTier,
+        tiltX: +s.tiltX.toFixed(3),
+        tiltY: +s.tiltY.toFixed(3),
+        gravityX: +g.x.toFixed(4),
+        gravityY: +g.y.toFixed(4),
+        nextBatchTimer: +Math.max(0, s.nextBatchTimer).toFixed(4),
+        batchInterval: +s.batchInterval.toFixed(4),
+        pendingSpawns: s.spawnQueue.length,
+        overfillTimer: +s.overfillTimer.toFixed(4),
+        overfillRemaining: +Math.max(0, CONFIG.OVERFILL_GRACE - s.overfillTimer).toFixed(4),
+        rngState: s.rngState,
+        nextId: s.nextId,
+        seed: s.seed,
+        accumulator: +s.accumulator.toFixed(5),
+        frozen: debugFrozen,
+        fx: fx.getDebug(),
+        overfullCount: engine.countOverfull(s),
+        bodies: s.bodies.map((b) => ({
+          id: b.id,
+          tier: b.tier,
+          x: +b.x.toFixed(3),
+          y: +b.y.toFixed(3),
+          vx: +b.vx.toFixed(3),
+          vy: +b.vy.toFixed(3),
+          r: b.r,
+          angle: +b.angle.toFixed(3),
+          spin: +b.spin.toFixed(3),
+          countable: b.countable
+        }))
+      };
+    }
+
+    function forceGameOver() {
+      if (!state || (state.status !== 'playing' && state.status !== 'paused')) return snapshot();
+      state.status = 'over';
+      state.overfillTimer = CONFIG.OVERFILL_GRACE;
+      state.overTime = state.time;
+      state.accumulator = 0;
+      clearHeldInput();
+      syncBest();
+      fx.emitGameOver();
+      audio.play('gameover');
+      endGame();
+      updateDanger();
+      updateHint();
+      return snapshot();
+    }
+
+    const debugApi = {
+      snapshot,
+      newGame(seed) {
+        debugRunCounter++;
+        startNewGame(seed === undefined ? 'debug-' + debugRunCounter : seed);
+        return snapshot();
+      },
+      start() {
+        beginPlay();
+        return snapshot();
+      },
+      pause() {
+        openMenu();
+        return snapshot();
+      },
+      resume() {
+        resumeGame();
+        return snapshot();
+      },
+      setTilt(x, y) {
+        clearHeldInput();
+        engine.setTilt(state, Number(x), Number(y));
+        debugTiltLock = true;
+        debugTiltX = state.tiltX;
+        debugTiltY = state.tiltY;
+        currentTiltX = state.tiltX;
+        currentTiltY = state.tiltY;
+        return { x: state.tiltX, y: state.tiltY };
+      },
+      step(seconds) {
+        if (!state) return snapshot();
+        const events = engine.run(state, Number(seconds) || 0);
+        if (events.length) handleEvents(events);
+        // Debug stepping skips wall-clock time; clear transient FX so popups do not pile up.
+        if ((Number(seconds) || 0) >= 0.1) fx.clear();
+        syncBest();
+        updateHud(true);
+        updateDanger();
+        updateHint();
+        return snapshot();
+      },
+      nextBatch() {
+        if (!state) return null;
+        const info = engine.forceNextBatch(state);
+        updateHud(true);
+        return info;
+      },
+      addFruit(tier, x, y, options) {
+        const body = engine.addFruit(state, tier, x, y, options || {});
+        return { id: body.id, tier: body.tier, x: body.x, y: body.y };
+      },
+      setOverfill(seconds) {
+        state.overfillTimer = Math.max(0, Math.min(CONFIG.OVERFILL_GRACE, Number(seconds) || 0));
+        updateDanger();
+        return state.overfillTimer;
+      },
+      clearSpawns() {
+        state.spawnQueue = [];
+        state.spawnTimer = 0;
+        state.nextBatchTimer = CONFIG.BATCH_BASE_INTERVAL;
+        updateHud(true);
+        return snapshot();
+      },
+      dangerDemo() {
+        if (!state || state.status !== 'playing') return snapshot();
+        // Deterministic demo board: stop batches, clear the crate and build one three-Dragon
+        // tower (top fruit over the rim) so only the tower drives the rot timer.
+        state.spawnQueue = [];
+        state.spawnTimer = 0;
+        state.nextBatchTimer = CONFIG.BATCH_BASE_INTERVAL;
+        state.bodies = [];
+        state.score = 0;
+        state.merges = 0;
+        state.overfillTimer = 0;
+        const tier = tiers.MAX_TIER;
+        state.maxTier = Math.max(state.maxTier, tier);
+        const ext = engine.tierExtents(tier, 0);
+        const height = ext.maxY - ext.minY;
+        const restY = WORLD.FLOOR_Y - ext.maxY;
+        for (let row = 0; row < 3; row++) {
+          engine.addFruit(state, tier, WORLD.W / 2, restY - row * height);
+        }
+        const events = engine.run(state, 0.25);
+        if (events.length) handleEvents(events);
+        updateHud(true);
+        updateDanger();
+        updateHint();
+        return snapshot();
+      },
+      forceGameOver,
+      freeze(value) {
+        debugFrozen = !!value;
+        return debugFrozen;
+      },
+      world: WORLD,
+      config: CONFIG,
+      tiers: Object.freeze(tiers.LIST.map((t) => Object.freeze({ ...t }))),
+      version: engine.ENGINE_VERSION
+    };
+
+    function tick(now) {
+      global.requestAnimationFrame(tick);
+      if (!state) return;
+      if (!lastFrame) lastFrame = now;
+      const rawDt = Math.max(0, (now - lastFrame) / 1000);
+      lastFrame = now;
+      if (rawDt > 0.0001) {
+        const instant = 1 / rawDt;
+        smoothedFps += (Math.min(instant, 240) - smoothedFps) * 0.06;
+      }
+
+      if (state.status === 'playing') {
+        if (!debugFrozen) {
+          const target = computeInputTarget(now);
+          const k = 1 - Math.exp(-Math.min(rawDt, 0.05) * TILT_SMOOTH_RATE);
+          currentTiltX += (target.x - currentTiltX) * k;
+          currentTiltY += (target.y - currentTiltY) * k;
+          engine.setTilt(state, currentTiltX, currentTiltY);
+          // The engine applies its own 0.1 s / 12-step frame cap and accumulator.
+          const events = engine.advance(state, rawDt);
+          if (events.length) handleEvents(events);
+          fx.update(rawDt);
+          syncBest();
+        }
+      } else if (state.status === 'over') {
+        fx.update(rawDt);
+      }
+
+      updateHud(false);
+      updateDanger();
+      updateHint();
+      renderer.render(state, { fx, time: now / 1000, reducedMotion: !!(reduceQuery && reduceQuery.matches) });
+      if (debugHandle && now - lastDebugUpdate > 140) {
+        lastDebugUpdate = now;
+        debugHandle.update(debugText());
+      }
+    }
+
+    // ---------- wiring ----------
+    syncMuteUi();
+    el.playBtn.addEventListener('click', beginPlay);
+    el.resumeBtn.addEventListener('click', resumeGame);
+    el.restartBtn.addEventListener('click', onRestartClick);
+    el.againBtn.addEventListener('click', restartRun);
+    el.menuBtn.addEventListener('click', () => {
+      openMenu();
+    });
+    for (const button of el.soundButtons) {
+      button.addEventListener('click', () => {
+        audio.unlock();
+        toggleMute();
+      });
+    }
+
+    // Track input modality so the playfield focus outline only appears for keyboard players.
+    global.addEventListener('keydown', () => setModality(true), true);
+    global.addEventListener('pointerdown', () => setModality(false), true);
+
+    el.canvas.addEventListener('pointerdown', onPointerDown);
+    el.canvas.addEventListener('pointermove', onPointerMove);
+    el.canvas.addEventListener('pointerup', onPointerUp);
+    el.canvas.addEventListener('pointercancel', onPointerCancel);
+    el.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    global.addEventListener('blur', onWindowBlur);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    global.addEventListener('resize', onResize);
+    if (reduceQuery) {
+      if (typeof reduceQuery.addEventListener === 'function') reduceQuery.addEventListener('change', onMotionPreferenceChange);
+      else if (typeof reduceQuery.addListener === 'function') reduceQuery.addListener(onMotionPreferenceChange);
+    }
+
+    if (debugMode) {
+      debugHandle = SI.debug.init(debugApi);
+    }
+
+    startNewGame();
+    global.requestAnimationFrame(tick);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})(globalThis);

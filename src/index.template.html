@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14251f">
+  <meta name="description" content="Shake It — tip your phone to tumble a big batch of fruit together, merge it before the next batch lands, and see how long you can last.">
+  <title>Shake It</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='36' r='24' fill='%23e0453f'/%3E%3Cpath d='M32 13c2-8 10-9 14-7-2 5-7 8-14 7Z' fill='%2378b843'/%3E%3Ccircle cx='24' cy='30' r='4' fill='%23ffb3a6' opacity='.65'/%3E%3C/svg%3E">
+  <!-- INLINE_STYLES -->
+</head>
+<body>
+  <div id="app" data-status="ready">
+    <header id="hud">
+      <div class="hud-stats">
+        <div class="stat">
+          <span class="stat-label">Score</span>
+          <strong id="score" class="stat-value" data-testid="score">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Best</span>
+          <strong id="best" class="stat-value" data-testid="best">0</strong>
+        </div>
+        <div id="next-card" class="next-card" aria-label="Next batch">
+          <div class="next-copy">
+            <span class="stat-label next-label">Next batch</span>
+            <span id="next-name" class="next-name" data-testid="next-name">&mdash;</span>
+          </div>
+          <span class="batch-badge" aria-hidden="true"><span id="batch-num" data-testid="batch-num">&ndash;</span></span>
+        </div>
+        <button id="btn-menu" class="icon-btn menu-btn" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded="false" title="Menu (P)" disabled>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="5" y="6.5" width="14" height="2.6" rx="1.3" fill="currentColor"/>
+            <rect x="5" y="10.7" width="14" height="2.6" rx="1.3" fill="currentColor"/>
+            <rect x="5" y="14.9" width="14" height="2.6" rx="1.3" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="stage">
+      <canvas id="game" tabindex="0" aria-label="Shake It playfield. Tip your phone to tumble the fruit, or drag and use arrow keys to tilt. Matching fruit merge when they touch. P opens the menu." data-testid="game"></canvas>
+
+      <div id="danger" class="danger-pill" role="status" aria-live="assertive" hidden>
+        <span class="danger-label">Clear the line!</span>
+        <span id="danger-time" class="danger-time" aria-hidden="true">2.5s</span>
+        <span class="danger-bar" aria-hidden="true"><span id="danger-fill"></span></span>
+      </div>
+
+      <div id="hint" class="hint" aria-hidden="true">
+        <span class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
+        <span class="kbd-note">Drag or arrow keys to tilt</span>
+      </div>
+
+      <div id="overlay" class="overlay" data-screen="start">
+        <section id="card-start" class="overlay-card card-start" role="dialog" aria-modal="true" aria-labelledby="start-title">
+          <button id="btn-start-sound" class="icon-btn card-sound sound-toggle" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound (M)">
+            <svg class="icon sound-on-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z" fill="currentColor"/>
+              <path d="M14.6 8.7a4.7 4.7 0 0 1 0 6.6M17.2 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <svg class="icon sound-off-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden>
+              <path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z" fill="currentColor"/>
+              <path d="m15 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <p class="eyebrow start-eyebrow">A tumble-and-merge game</p>
+          <h1 id="start-title" class="logo">Shake <span>It</span></h1>
+          <p class="lede">A big batch of fruit drops in. Tip your phone to tumble it together &mdash; two of a kind <strong>pop</strong> into the next fruit. Keep the pile below the line until the next batch lands!</p>
+          <canvas id="ladder-canvas" class="ladder" width="600" height="104" role="img" aria-label="Fruit progression from cherry to dragon fruit: cherry, strawberry, grape, lime, lemon, banana, peach, orange, apple, pear, pineapple, watermelon, dragon fruit"></canvas>
+          <button id="btn-play" class="btn btn-primary" type="button" data-testid="play">Play</button>
+          <p class="card-note">
+            <span class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
+            <span class="kbd-note">Drag or &larr;&uarr;&darr;&rarr; tilt &middot; P pauses</span>
+          </p>
+        </section>
+
+        <section id="card-menu" class="overlay-card card-menu" role="dialog" aria-modal="true" aria-labelledby="menu-title" hidden>
+          <p class="eyebrow">Take a breath</p>
+          <h2 id="menu-title" class="card-title">Menu</h2>
+          <div class="rot-legend" data-testid="rot-legend">
+            <div class="rot-mini" aria-hidden="true">
+              <span class="rot-mini-fruit rot-mini-fruit-over"></span>
+              <span class="rot-mini-cue">2.5s</span>
+              <span class="rot-mini-fruit rot-mini-fruit-a"></span>
+              <span class="rot-mini-fruit rot-mini-fruit-b"></span>
+              <span class="rot-mini-fruit rot-mini-fruit-c"></span>
+              <span class="rot-mini-line"></span>
+            </div>
+            <div class="rot-copy">
+              <strong>Rot line</strong>
+              <span>Keep fruit below the line. If fruit lingers above it for 2.5 seconds, the bin fills up.</span>
+            </div>
+          </div>
+          <button id="btn-resume" class="btn btn-primary" type="button" data-testid="resume">Resume</button>
+          <button id="btn-restart" class="btn btn-ghost" type="button" data-testid="restart"><span id="restart-label">Start over</span></button>
+          <button id="btn-sound" class="btn btn-ghost menu-sound sound-toggle" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound (M)">
+            <span class="menu-sound-icon" aria-hidden="true">
+              <svg id="icon-sound-on" class="icon sound-on-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z" fill="currentColor"/>
+                <path d="M14.6 8.7a4.7 4.7 0 0 1 0 6.6M17.2 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <svg id="icon-sound-off" class="icon sound-off-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden>
+                <path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z" fill="currentColor"/>
+                <path d="m15 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span id="sound-label" class="sound-label">Sound on</span>
+          </button>
+          <p class="card-note">
+            <span class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
+            <span class="kbd-note">Drag or &larr;&uarr;&darr;&rarr; tilt &middot; P or Esc resumes</span>
+          </p>
+        </section>
+
+        <section id="card-over" class="overlay-card card-over" role="dialog" aria-modal="true" aria-labelledby="over-title" aria-describedby="over-summary" hidden>
+          <button id="btn-over-sound" class="icon-btn card-sound sound-toggle" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound (M)">
+            <svg class="icon sound-on-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z" fill="currentColor"/>
+              <path d="M14.6 8.7a4.7 4.7 0 0 1 0 6.6M17.2 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <svg class="icon sound-off-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden>
+              <path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z" fill="currentColor"/>
+              <path d="m15 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <p class="eyebrow">Bin's full!</p>
+          <h2 id="over-title" class="card-title">Game over</h2>
+          <p id="over-summary" class="sr-only"></p>
+          <div class="result-score">
+            <span>Score</span>
+            <strong id="over-score" data-testid="over-score">0</strong>
+          </div>
+          <p class="result-extra">
+            <strong id="over-batches" data-testid="over-batches">0</strong> <span id="over-batches-word">batches</span>
+            <span class="result-dot" aria-hidden="true">&middot;</span>
+            lasted <strong id="over-time" data-testid="over-time">0:00</strong>
+          </p>
+          <div class="result-meta">
+            <div class="result-tile">
+              <span class="tile-label">Best</span>
+              <strong id="over-best" data-testid="over-best">0</strong>
+              <span id="new-best" class="best-badge" hidden>New best!</span>
+            </div>
+            <div class="result-tile result-biggest">
+              <span class="tile-label">Biggest fruit</span>
+              <div class="biggest-row">
+                <canvas id="over-fruit" class="over-fruit" width="96" height="96" aria-hidden="true"></canvas>
+                <strong id="over-biggest" data-testid="over-biggest">Cherry</strong>
+              </div>
+            </div>
+          </div>
+          <button id="btn-again" class="btn btn-primary" type="button" data-testid="again">Play again</button>
+        </section>
+      </div>
+
+      <div id="live" class="sr-only" aria-live="polite"></div>
+    </main>
+  </div>
+  <!-- INLINE_SCRIPTS -->
+</body>
+</html>

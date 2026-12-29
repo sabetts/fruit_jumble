@@ -1,0 +1,813 @@
+import { test, expect } from '@playwright/test';
+import {
+  openGame,
+  openDebug,
+  hideDebugPanel,
+  startPlaying,
+  snapshot,
+  debugStep,
+  dragTilt,
+  worldToClient,
+  waitFrames,
+  watchErrors,
+  blockedRequests,
+  expectNoHorizontalOverflow
+} from './helpers.js';
+
+async function focusId(page) {
+  return page.evaluate(() => (document.activeElement && document.activeElement.id) || '');
+}
+
+function formatClock(seconds) {
+  const total = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+async function addMergingPair(page, tier = 0, x = 180) {
+  return page.evaluate(
+    ({ tier, x }) => {
+      const si = window.__shakeIt;
+      const floor = si.world.FLOOR_Y;
+      const r = si.tiers[tier].r;
+      si.addFruit(tier, x, floor - r);
+      si.addFruit(tier, x + 2 * r, floor - r);
+      return si.step(0.08);
+    },
+    { tier, x }
+  );
+}
+
+// Every guarded page (openGame/openDebug installs the route guard) must finish with zero blocked requests.
+test.afterEach(async ({ page }) => {
+  const blocked = blockedRequests(page);
+  expect(blocked, 'requests blocked by the self-containment guard: ' + blocked.join(', ')).toEqual([]);
+});
+
+test.describe('phone gameplay', () => {
+  test('loads from file:// with zero network requests, no console errors, no debug DOM and an inert background behind the start dialog', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openGame(page);
+    await expect(page).toHaveTitle('Shake It');
+    await expect(page.getByTestId('play')).toBeVisible();
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'start');
+    await expect(page.locator('#card-start')).toBeVisible();
+    await expect(page.locator('#debug-panel')).toHaveCount(0);
+    expect(await page.evaluate(() => typeof window.__shakeIt)).toBe('undefined');
+    expect(await page.evaluate(() => document.querySelectorAll('script[src], link[rel="stylesheet"], img[src], iframe[src], audio[src], video[src], source[src], object[data]').length)).toBe(0);
+    expect(await page.evaluate(() => location.protocol)).toBe('file:');
+
+    // Modal background is inert while the start dialog is open; the menu/sound controls live in
+    // the menu card and are unreachable from the start dialog.
+    const modalState = await page.evaluate(() => ({
+      hudInert: document.getElementById('hud').inert,
+      canvasInert: document.getElementById('game').inert,
+      menuDisabled: document.getElementById('btn-menu').disabled,
+      menuInsideHud: document.getElementById('hud').contains(document.getElementById('btn-menu')),
+      soundInsideMenuCard: document.getElementById('card-menu').contains(document.getElementById('btn-sound')),
+      startSoundInCard: document.getElementById('card-start').contains(document.getElementById('btn-start-sound')),
+      overSoundInCard: document.getElementById('card-over').contains(document.getElementById('btn-over-sound'))
+    }));
+    expect(modalState).toEqual({
+      hudInert: true,
+      canvasInert: true,
+      menuDisabled: true,
+      menuInsideHud: true,
+      soundInsideMenuCard: true,
+      startSoundInCard: true,
+      overSoundInCard: true
+    });
+
+    // Tab cycles inside the start card: Play -> card Sound toggle -> Play. Shift+Tab reverses it.
+    await expect(page.getByTestId('play')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#btn-start-sound')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('play')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('#btn-start-sound')).toBeFocused();
+
+    // The ladder is drawn procedurally into its canvas before the first frame.
+    const ladderInk = await page.evaluate(() => {
+      const canvas = document.getElementById('ladder-canvas');
+      const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+      let opaque = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) opaque++;
+      return opaque;
+    });
+    expect(ladderInk).toBeGreaterThan(1000);
+    await expectNoHorizontalOverflow(page);
+    expect(blockedRequests(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('debug inspector and hook exist only with ?debug=1; inspector buttons drive the game', async ({ page }) => {
+    await openDebug(page, { seed: 'e2e-debug' });
+    await expect(page.locator('#debug-panel')).toBeVisible();
+    const info = await page.evaluate(() => ({
+      hasHook: typeof window.__shakeIt === 'object',
+      world: window.__shakeIt.world,
+      status: window.__shakeIt.snapshot().status,
+      tilt: window.__shakeIt.setTilt(0.5, -0.25),
+      clamped: window.__shakeIt.setTilt(9, -9),
+      tiersFrozen: Object.isFrozen(window.__shakeIt.tiers) && Object.isFrozen(window.__shakeIt.tiers[0])
+    }));
+    expect(info.hasHook).toBe(true);
+    expect(info.world).toMatchObject({ W: 448, H: 772, TOP_Y: 24, RIM_Y: 178 });
+    expect(info.tilt).toEqual({ x: 0.5, y: -0.25 });
+    expect(info.clamped).toEqual({ x: 1, y: -1 });
+    expect(info.status).toBe('ready');
+    expect(info.tiersFrozen).toBe(true);
+
+    await page.keyboard.press('Backquote');
+    await expect(page.locator('#debug-panel')).toBeHidden();
+    await page.keyboard.press('Backquote');
+    await expect(page.locator('#debug-panel')).toBeVisible();
+
+    await page.evaluate(() => window.__shakeIt.start());
+    await expect(page.getByRole('button', { name: 'Run 1s' })).toBeVisible();
+    await page.getByRole('button', { name: 'Run 1s' }).click();
+    let snap = await snapshot(page);
+    expect(snap.time).toBeGreaterThanOrEqual(0.95);
+    expect(snap.batches).toBe(1);
+    expect(snap.bodies.length + snap.merges * 2).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Batch', exact: true }).click();
+    snap = await snapshot(page);
+    expect(snap.batches).toBe(2);
+    expect(snap.pendingSpawns).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Game over' }).click();
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over');
+    await expect(page.getByTestId('over-score')).toHaveText(String(snap.score));
+    await expect(page.getByTestId('over-batches')).toHaveText('2');
+  });
+
+  test('pointer drag tilts the crate and springs back; merges update the HUD with no pointer focus frame', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-drag' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    // Keep the controlled merge isolated from the first batch (tilt input still works normally).
+    await page.evaluate(() => window.__shakeIt.clearSpawns());
+    expect(await focusId(page)).toBe('game');
+    // Started with a pointer, so the keyboard-only focus frame is not shown.
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById('game')).outlineStyle)).toBe('none');
+
+    // HUD starts with batch 1 and a live countdown.
+    await expect(page.getByTestId('batch-num')).toHaveText('1');
+    await expect(page.getByTestId('next-name')).toHaveText(/^\d+\.\ds$/);
+
+    // Drag right from the playfield: gravity rolls right and tilt returns to neutral on release.
+    await dragTilt(page, 90, 0, { release: false });
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    let snap = await snapshot(page);
+    expect(snap.gravityX).toBeGreaterThan(0.6);
+    expect(snap.gravityX).toBeLessThan(0.9);
+    await page.mouse.up();
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+
+    // Drag up lifts gravity toward the top of the crate.
+    await dragTilt(page, 0, -90, { release: false });
+    await expect.poll(async () => (await snapshot(page)).tiltY).toBeLessThan(-0.85);
+    snap = await snapshot(page);
+    expect(snap.gravityY).toBeLessThan(0);
+    await page.mouse.up();
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltY)).toBeLessThan(0.05);
+
+    // A real merge updates score, best, biggest fruit and the over card later.
+    await page.evaluate(() => window.__shakeIt.freeze(true));
+    const merged = await page.evaluate(() => {
+      const si = window.__shakeIt;
+      si.setTilt(0, 0);
+      si.clearSpawns();
+      const floor = si.world.FLOOR_Y;
+      const r = si.tiers[0].r;
+      si.addFruit(0, 150, floor - r);
+      si.addFruit(0, 150 + 2 * r, floor - r);
+      return si.step(0.12);
+    });
+    expect(merged.merges).toBe(1);
+    expect(merged.score).toBe(1);
+    expect(merged.maxTier).toBe(1);
+    expect(merged.bodies.some((b) => b.tier === 1)).toBe(true);
+    await expect(page.getByTestId('score')).toHaveText('1');
+    await expect(page.getByTestId('best')).toHaveText('1');
+    await expectNoHorizontalOverflow(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('batches arrive on the countdown, update the HUD, and upward tilt can lift fruit to the ceiling', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-batches' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    await page.evaluate(() => window.__shakeIt.freeze(true));
+
+    let snap = await debugStep(page, 0.2);
+    expect(snap.batches).toBe(1);
+    expect(snap.bodies.length).toBeGreaterThan(0);
+    expect(snap.pendingSpawns).toBeGreaterThan(0);
+    await expect(page.getByTestId('next-name')).toHaveText(snap.nextBatchTimer.toFixed(1) + 's');
+    await expect(page.getByTestId('batch-num')).toHaveText('1');
+
+    // Advance to just past the scheduled arrival of batch 2.
+    snap = await debugStep(page, snap.nextBatchTimer + 0.05);
+    expect(snap.batches).toBe(2);
+    expect(snap.time).toBeGreaterThan(9.4);
+    await expect(page.getByTestId('batch-num')).toHaveText('2');
+    await expect(page.locator('#live')).toContainText('Batch 2 incoming');
+    expect(snap.pendingSpawns).toBeGreaterThan(0);
+
+    // Tilting fully up pulls existing fruit from the floor to the ceiling and starts the rot timer.
+    await page.evaluate(() => window.__shakeIt.setTilt(0, -1));
+    snap = await debugStep(page, 1.1);
+    expect(snap.status).toBe('playing');
+    expect(snap.tiltY).toBe(-1);
+    expect(snap.gravityY).toBeLessThan(-0.99);
+    expect(snap.bodies.some((b) => b.y < 160)).toBe(true);
+    expect(snap.overfillTimer).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('real touch drag tilts the crate and releasing springs back to neutral', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-touch' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    const cdp = await page.context().newCDPSession(page);
+    const box = await page.locator('#game').boundingBox();
+    const sx = box.x + box.width * 0.5;
+    const sy = box.y + box.height * 0.42;
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: sx, y: sy, id: 1, radiusX: 6, radiusY: 6, force: 1 }]
+    });
+    for (let i = 1; i <= 6; i++) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: sx + 15 * i, y: sy, id: 1, radiusX: 6, radiusY: 6, force: 1 }]
+      });
+    }
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+    expect(errors).toEqual([]);
+  });
+
+  test('resting thumb in the bottom margin does not tilt; a second pointer cannot hijack an active tilt', async ({ page }) => {
+    await openDebug(page, { seed: 'e2e-multitouch' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+
+    // Bottom paper margin: press and drag there is ignored.
+    const box = await page.locator('#game').boundingBox();
+    const margin = await page.evaluate(() => window.ShakeIt.render.WORLD_BOTTOM_MARGIN);
+    const x = box.x + box.width * 0.5;
+    const y = box.y + box.height - Math.max(4, margin / 2);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 80, y, { steps: 4 });
+    await waitFrames(page, 3);
+    let snap = await snapshot(page);
+    expect(Math.abs(snap.tiltX)).toBeLessThan(0.01);
+    await page.mouse.up();
+    await waitFrames(page, 2);
+
+    // Synthetic multi-touch: pointer A owns the tilt; pointer B down/move/up is ignored.
+    const a = await worldToClient(page, 224, 430);
+    const b = await worldToClient(page, 360, 430);
+    const result = await page.evaluate(
+      ({ a, b }) => {
+        const si = window.__shakeIt;
+        const canvas = document.getElementById('game');
+        const pe = (type, id, primary, pt, buttons) =>
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            pointerId: id,
+            pointerType: 'touch',
+            isPrimary: primary,
+            button: 0,
+            buttons,
+            clientX: pt.x,
+            clientY: pt.y
+          });
+        canvas.dispatchEvent(pe('pointerdown', 11, true, a, 1));
+        canvas.dispatchEvent(pe('pointerdown', 12, false, b, 1));
+        canvas.dispatchEvent(pe('pointermove', 12, false, b, 1));
+        canvas.dispatchEvent(pe('pointerup', 12, false, b, 0));
+        const afterSecond = si.snapshot().tiltX;
+        canvas.dispatchEvent(pe('pointermove', 11, true, { x: a.x + 80, y: a.y }, 1));
+        return { afterSecond };
+      },
+      { a, b }
+    );
+    expect(Math.abs(result.afterSecond)).toBeLessThan(0.05);
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    // Release pointer A via a real mouse up only if captured; dispatch pointerup on the canvas.
+    await page.evaluate(() => {
+      const canvas = document.getElementById('game');
+      canvas.dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true, pointerId: 11, pointerType: 'touch', isPrimary: true, clientX: 300, clientY: 430 })
+      );
+    });
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+    snap = await snapshot(page);
+    expect(snap.status).toBe('playing');
+  });
+
+  test('keyboard tilts, ignores auto-repeat, pauses/resumes, traps focus (including Sound), and restores focus after header clicks', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-keys' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+
+    // Keyboard input switches on the keyboard-only focus frame and holds tilt while pressed.
+    await page.keyboard.down('ArrowRight');
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.getElementById('game')).outlineStyle)).toBe('solid');
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    await page.keyboard.up('ArrowRight');
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+
+    await page.keyboard.down('ArrowLeft');
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeLessThan(-0.85);
+    await page.keyboard.up('ArrowLeft');
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+
+    await page.keyboard.down('d');
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    await page.keyboard.up('d');
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+
+    await page.keyboard.down('w');
+    await expect.poll(async () => (await snapshot(page)).tiltY).toBeLessThan(-0.85);
+    await page.keyboard.up('w');
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltY)).toBeLessThan(0.05);
+
+    // Held/repeat events must not machine-gun pause, mute or toggle overlays.
+    const repeated = await page.evaluate(() => {
+      const before = window.__shakeIt.snapshot();
+      for (const key of ['p', 'P', 'Escape', 'm', ' ']) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true }));
+      }
+      const after = window.__shakeIt.snapshot();
+      return {
+        status: after.status,
+        overlayHidden: document.getElementById('overlay').hidden,
+        muted: document.getElementById('btn-sound').getAttribute('aria-pressed'),
+        beforeStatus: before.status
+      };
+    });
+    expect(repeated.status).toBe('playing');
+    expect(repeated.beforeStatus).toBe('playing');
+    expect(repeated.overlayHidden).toBe(true);
+    expect(repeated.muted).toBe('false');
+
+    await page.keyboard.press('p');
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'menu');
+    await expect(page.locator('#card-menu')).toBeVisible();
+    await expect(page.getByTestId('rot-legend')).toContainText('Rot line');
+    await expect(page.getByTestId('resume')).toBeFocused();
+    expect(await page.evaluate(() => document.getElementById('hud').inert && document.getElementById('game').inert)).toBe(true);
+    expect((await snapshot(page)).status).toBe('paused');
+    const frozenTime = (await snapshot(page)).time;
+    await page.waitForTimeout(220);
+    expect((await snapshot(page)).time).toBe(frozenTime);
+
+    // Focus cycles Resume -> Start over -> Sound -> Resume. A repeat Tab while a dialog is open
+    // must still go through the trap (not native browser traversal).
+    const repeatTab = await page.evaluate(() => {
+      const event = new KeyboardEvent('keydown', { key: 'Tab', repeat: true, bubbles: true, cancelable: true });
+      document.activeElement.dispatchEvent(event);
+      return { prevented: event.defaultPrevented, active: document.activeElement && document.activeElement.id };
+    });
+    expect(repeatTab).toEqual({ prevented: true, active: 'btn-restart' });
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#btn-sound')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('resume')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('#btn-sound')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#overlay')).toBeHidden();
+    await expect.poll(async () => (await snapshot(page)).status).toBe('playing');
+    expect(await focusId(page)).toBe('game');
+    expect(await page.evaluate(() => document.getElementById('hud').inert || document.getElementById('game').inert)).toBe(false);
+
+    // Menu button + Resume work with the mouse, and the pointer focus frame is hidden again.
+    await page.locator('#btn-menu').click();
+    await expect(page.locator('#card-menu')).toBeVisible();
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'menu');
+    await expect(page.locator('#btn-menu')).toBeDisabled();
+    await page.getByTestId('resume').click();
+    await expect(page.locator('#overlay')).toBeHidden();
+    await expect.poll(async () => (await snapshot(page)).status).toBe('playing');
+    expect(await focusId(page)).toBe('game');
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById('game')).outlineStyle)).toBe('none');
+
+    // Keyboard mute works during play; the sound toggle lives in the menu and swaps icons/label.
+    await page.keyboard.press('m');
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-label', 'Mute sound');
+    await expect(page.locator('#sound-label')).toHaveText('Sound off');
+    await page.locator('#btn-menu').click();
+    await expect(page.locator('#icon-sound-off')).toBeVisible();
+    await expect(page.locator('#icon-sound-on')).toBeHidden();
+    await page.keyboard.press('m');
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#icon-sound-on')).toBeVisible();
+    await expect(page.locator('#icon-sound-off')).toBeHidden();
+    await expect(page.locator('#sound-label')).toHaveText('Sound on');
+
+    // Assistive-tech .click() (no pointer/key event, detail 0) toggles mute but must NOT move focus.
+    await page.locator('#btn-sound').focus();
+    await page.locator('#btn-sound').evaluate((el) => el.click());
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'true');
+    expect(await focusId(page)).toBe('btn-sound');
+    await page.locator('#btn-sound').evaluate((el) => el.click());
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'false');
+    expect(await focusId(page)).toBe('btn-sound');
+
+    // Mouse toggling Sound in the menu keeps focus there; Resume hands focus back for keyboard tilt.
+    await page.locator('#btn-sound').click();
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'true');
+    expect(await focusId(page)).toBe('btn-sound');
+    await page.locator('#btn-sound').click();
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('resume').click();
+    await expect(page.locator('#overlay')).toBeHidden();
+    expect(await focusId(page)).toBe('game');
+    await page.keyboard.down('ArrowRight');
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    await page.keyboard.up('ArrowRight');
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+
+    // Start over from the menu discards the run, so the first tap arms it and the second
+    // confirms; it then begins a fresh run and returns focus to the canvas.
+    await page.locator('#btn-menu').click();
+    await expect(page.locator('#card-menu')).toBeVisible();
+    const beforeRestart = await snapshot(page);
+    await debugStep(page, 0.4);
+    await page.getByTestId('restart').click();
+    await expect(page.locator('#card-menu')).toBeVisible();
+    await expect(page.getByTestId('restart')).toHaveText('Tap again to start over');
+    expect((await snapshot(page)).status).toBe('paused');
+    await debugStep(page, 0.4);
+    const pausedSnap = await snapshot(page);
+    expect(pausedSnap.time).toBe((await snapshot(page)).time);
+    expect(pausedSnap.score).toBeGreaterThanOrEqual(0);
+    await page.getByTestId('restart').click();
+    await expect(page.locator('#overlay')).toBeHidden();
+    await expect.poll(async () => (await snapshot(page)).status).toBe('playing');
+    const fresh = await snapshot(page);
+    expect(fresh.score).toBe(0);
+    expect(fresh.batches).toBe(1);
+    expect(fresh.time).toBeLessThan(1);
+    expect(fresh.seed).toBe('e2e-keys');
+    expect(beforeRestart.seed).toBe('e2e-keys');
+    expect(await focusId(page)).toBe('game');
+    expect(errors).toEqual([]);
+  });
+
+  test('visibilitychange auto-pauses an active game and freezes the board', async ({ page }) => {
+    await openDebug(page, { seed: 'e2e-hidden' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    });
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'menu');
+    await expect(page.locator('#card-menu')).toBeVisible();
+    const frozen = await snapshot(page);
+    expect(frozen.status).toBe('paused');
+    await page.waitForTimeout(220);
+    expect((await snapshot(page)).time).toBe(frozen.time);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#overlay')).toBeHidden();
+    await expect.poll(async () => (await snapshot(page)).status).toBe('playing');
+  });
+
+  test('game over shows results with batches/time/new best, announces them, traps focus, freezes the board; Play again reuses the seed and best persists', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-over' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    const initial = await snapshot(page);
+    expect(initial.batches).toBe(1);
+
+    // Freeze the realtime loop and earn exactly one point by merging two cherries.
+    const merged = await page.evaluate(() => {
+      const si = window.__shakeIt;
+      si.freeze(true);
+      si.setTilt(0, 0);
+      si.clearSpawns();
+      const floor = si.world.FLOOR_Y;
+      const r = si.tiers[0].r;
+      si.addFruit(0, 150, floor - r);
+      si.addFruit(0, 150 + 2 * r, floor - r);
+      return si.step(1.2);
+    });
+    expect(merged.score).toBe(1);
+    expect(merged.merges).toBe(1);
+    expect(merged.maxTier).toBe(1);
+    expect(merged.bodies.some((b) => b.tier === 1)).toBe(true);
+    await expect(page.getByTestId('score')).toHaveText('1');
+    await expect(page.getByTestId('best')).toHaveText('1');
+
+    const over = await page.evaluate(() => window.__shakeIt.forceGameOver());
+    const duration = formatClock(over.time);
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over');
+    await expect(page.locator('#card-over')).toBeVisible();
+    await expect(page.getByTestId('over-score')).toHaveText('1');
+    await expect(page.getByTestId('over-best')).toHaveText('1');
+    await expect(page.getByTestId('over-biggest')).toHaveText('Strawberry');
+    await expect(page.getByTestId('over-batches')).toHaveText('1');
+    await expect(page.getByTestId('over-time')).toHaveText(duration);
+    await expect(page.locator('#new-best')).toBeVisible();
+    await expect(page.getByTestId('again')).toBeFocused();
+    await expect(page.locator('#btn-menu')).toBeDisabled();
+    await expect(page.locator('#btn-resume')).toBeHidden();
+    await expect(page.locator('#card-over')).toHaveAttribute('aria-describedby', 'over-summary');
+    const summary = `Score 1. Best 1. Batches survived 1 in ${duration}. Biggest fruit Strawberry.`;
+    await expect(page.locator('#over-summary')).toHaveText(summary);
+    await expect(page.locator('#live')).toContainText('Game over. ' + summary);
+    expect(await page.evaluate(() => document.getElementById('hud').inert && document.getElementById('game').inert)).toBe(true);
+
+    // Over-dialog focus cycle: Play again -> Sound -> Play again.
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#btn-over-sound')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('again')).toBeFocused();
+
+    const snapOver = await snapshot(page);
+    expect(snapOver.status).toBe('over');
+    const overTime = snapOver.time;
+    await page.waitForTimeout(240);
+    expect((await snapshot(page)).time).toBe(overTime);
+
+    // Play again jumps straight into a fresh run with the same URL seed, keeping the best score.
+    await page.getByTestId('again').click();
+    await expect(page.locator('#overlay')).toBeHidden();
+    await expect.poll(async () => (await snapshot(page)).status).toBe('playing');
+    const again = await snapshot(page);
+    expect(again.score).toBe(0);
+    expect(again.batches).toBe(1);
+    expect(again.best).toBe(1);
+    expect(again.seed).toBe('e2e-over');
+    await expect(page.getByTestId('score')).toHaveText('0');
+    await expect(page.getByTestId('best')).toHaveText('1');
+    expect(await focusId(page)).toBe('game');
+    expect(await page.evaluate(() => document.getElementById('hud').inert || document.getElementById('game').inert)).toBe(false);
+
+    // Reloading restores best from localStorage.
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => !!window.__shakeIt);
+    await expect(page.getByTestId('best')).toHaveText('1');
+    await expect(page.getByTestId('play')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('shakeit.best.v1'))).toBe('1');
+    expect((await snapshot(page)).best).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('blocked localStorage never breaks play, results, or Play again', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => {
+      const fail = () => {
+        throw new Error('storage blocked');
+      };
+      Storage.prototype.getItem = fail;
+      Storage.prototype.setItem = fail;
+      Storage.prototype.removeItem = fail;
+    });
+    await openDebug(page, { seed: 'e2e-nostorage' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    const prepared = await page.evaluate(() => {
+      const si = window.__shakeIt;
+      si.freeze(true);
+      si.clearSpawns();
+      return si.snapshot();
+    });
+    expect(prepared.status).toBe('playing');
+    const snap = await addMergingPair(page, 0, 180);
+    expect(snap.score).toBe(1);
+    expect(snap.best).toBe(1);
+    await expect(page.getByTestId('best')).toHaveText('1');
+
+    await page.evaluate(() => window.__shakeIt.forceGameOver());
+    await expect(page.locator('#card-over')).toBeVisible();
+    await expect(page.getByTestId('over-score')).toHaveText('1');
+    await expect(page.getByTestId('over-best')).toHaveText('1');
+    await expect(page.locator('#new-best')).toBeVisible();
+    await page.getByTestId('again').click();
+    await expect(page.locator('#overlay')).toBeHidden();
+    await expect.poll(async () => (await snapshot(page)).status).toBe('playing');
+    const again = await snapshot(page);
+    expect(again.score).toBe(0);
+    expect(again.best).toBe(1);
+
+    // Mute still toggles in-session even when storage writes fail.
+    await page.locator('#btn-menu').click();
+    await expect(page.locator('#card-menu')).toBeVisible();
+    await page.locator('#btn-sound').click();
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#sound-label')).toHaveText('Sound off');
+    await page.locator('#btn-sound').click();
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#sound-label')).toHaveText('Sound on');
+    expect(errors).toEqual([]);
+  });
+
+  test('a real overfill tower starts the danger warning and reaches game over after the grace timer', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-danger' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+
+    const afterDemo = await page.evaluate(() => window.__shakeIt.dangerDemo());
+    expect(afterDemo.status).toBe('playing');
+    expect(afterDemo.overfullCount).toBe(1);
+    expect(afterDemo.overfillTimer).toBeGreaterThan(0.2);
+
+    await expect(page.locator('#danger')).toBeVisible();
+    await expect(page.locator('#danger .danger-label')).toHaveText('Clear the line!');
+    await expect(page.locator('#danger-time')).toHaveText(/^\d\.\ds$/);
+    await expect(page.locator('#hint')).toHaveClass(/is-hidden/);
+
+    // Presentation debounce: below the shared 0.1 s threshold the pill stays hidden; at/above it appears.
+    const thresholds = await page.evaluate(() => {
+      const si = window.__shakeIt;
+      const pill = document.getElementById('danger');
+      si.freeze(true);
+      si.setOverfill(0.05);
+      const below = { hidden: pill.hidden, timer: si.snapshot().overfillTimer };
+      si.setOverfill(0.1);
+      const at = { hidden: pill.hidden };
+      si.setOverfill(0.2);
+      si.setOverfill(0);
+      const cleared = { hidden: pill.hidden };
+      si.setOverfill(0.2);
+      si.freeze(false);
+      return { below, at, cleared };
+    });
+    expect(thresholds.below).toEqual({ hidden: true, timer: 0.05 });
+    expect(thresholds.at.hidden).toBe(false);
+    expect(thresholds.cleared.hidden).toBe(true);
+
+    // The timer is real: the overlay appears only after the remaining grace elapses.
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over', { timeout: 6000 });
+    await expect(page.locator('#card-over')).toBeVisible();
+    await expect(page.getByTestId('over-biggest')).toHaveText('Dragon fruit');
+    await expect(page.getByTestId('over-score')).toHaveText('0');
+    await expect(page.getByTestId('over-batches')).toHaveText('1');
+    await expect(page.locator('#new-best')).toBeHidden();
+    await expect(page.locator('#danger')).toBeHidden();
+    const snap = await snapshot(page);
+    expect(snap.status).toBe('over');
+    expect(snap.overfillTimer).toBe(2.5);
+    expect(snap.time).toBeGreaterThan(2.5);
+    await expect(page.getByTestId('over-time')).toHaveText(formatClock(snap.time));
+    expect(errors).toEqual([]);
+  });
+
+  test('sound can be toggled from the start card and game-over card, and announces the change', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-sound-cards' });
+    await expect(page.locator('#card-start')).toBeVisible();
+    const startSound = page.locator('#btn-start-sound');
+    await expect(startSound).toBeVisible();
+    await startSound.click();
+    await expect(startSound).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#btn-over-sound')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#live')).toHaveText('Sound off');
+    await startSound.click();
+    await expect(startSound).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#live')).toHaveText('Sound on');
+    await startSound.click();
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.getByTestId('play').click();
+    await expect(page.locator('#overlay')).toBeHidden();
+    await page.evaluate(() => window.__shakeIt.forceGameOver());
+    await expect(page.locator('#card-over')).toBeVisible();
+    const overSound = page.locator('#btn-over-sound');
+    await expect(overSound).toBeVisible();
+    await expect(overSound).toHaveAttribute('aria-pressed', 'true');
+    await overSound.click();
+    await expect(overSound).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#btn-start-sound')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#live')).toHaveText('Sound on');
+    expect(errors).toEqual([]);
+  });
+
+  test('dragging to tilt rolls fruit across the floor and into a merge', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-roll-merge' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    const setup = await page.evaluate(() => {
+      const si = window.__shakeIt;
+      const floor = si.world.FLOOR_Y;
+      const r = si.tiers[0].r;
+      const a = si.addFruit(0, 90, floor - r);
+      const b = si.addFruit(0, 240, floor - r);
+      return { ids: [a.id, b.id], merges: si.snapshot().merges };
+    });
+    await dragTilt(page, 90, 0, { release: false });
+    await expect.poll(async () => {
+      const snap = await snapshot(page);
+      const ids = setup.ids;
+      const stillThere = snap.bodies.filter((b) => ids.includes(b.id)).length;
+      return stillThere < 2 && snap.merges > setup.merges;
+    }, { timeout: 5000 }).toBe(true);
+    await page.mouse.up();
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+    expect(errors).toEqual([]);
+  });
+
+  test('device orientation calibrates its neutral hold and tips the crate left/right and up', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => {
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        Object.defineProperty(DeviceOrientationEvent, 'requestPermission', {
+          configurable: true,
+          value: () => Promise.resolve('granted')
+        });
+      }
+    });
+    await openDebug(page, { seed: 'e2e-sensor' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    await waitFrames(page, 2);
+    const fire = (gamma, beta) =>
+      page.evaluate(
+        ({ gamma, beta }) => {
+          const ev = new Event('deviceorientation');
+          Object.defineProperty(ev, 'gamma', { value: gamma });
+          Object.defineProperty(ev, 'beta', { value: beta });
+          window.dispatchEvent(ev);
+        },
+        { gamma, beta }
+      );
+    // First event only calibrates the neutral hold.
+    await fire(4, 62);
+    await waitFrames(page, 6);
+    let snap = await snapshot(page);
+    expect(Math.abs(snap.tiltX)).toBeLessThan(0.05);
+    expect(Math.abs(snap.tiltY)).toBeLessThan(0.05);
+    // Tip right: gamma rises 36° -> full right tilt.
+    await fire(40, 62);
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    snap = await snapshot(page);
+    expect(snap.gravityX).toBeGreaterThan(0.6);
+    // Tip the top edge away: beta drops 32° -> gravity lifts toward the top of the crate.
+    await fire(4, 30);
+    await expect.poll(async () => (await snapshot(page)).tiltY).toBeLessThan(-0.85);
+    snap = await snapshot(page);
+    expect(snap.gravityY).toBeLessThan(0);
+    // Returning to the calibrated hold levels out again.
+    await fire(4, 62);
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltY)).toBeLessThan(0.05);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('reduced motion preference', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('game still merges and suppresses particles/shake with reduced motion enabled', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-reduced' });
+    await hideDebugPanel(page);
+    expect(await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+    await startPlaying(page);
+    const result = await page.evaluate(() => {
+      const si = window.__shakeIt;
+      si.freeze(true);
+      si.setTilt(0, 0);
+      const floor = si.world.FLOOR_Y;
+      const r = si.tiers[0].r;
+      si.addFruit(0, 150, floor - r);
+      si.addFruit(0, 150 + 2 * r, floor - r);
+      // 0.04 s is below the debug clear threshold, so the merge's cosmetic FX remain inspectable.
+      const snap = si.step(0.04);
+      return { status: snap.status, score: snap.score, merges: snap.merges, fx: snap.fx };
+    });
+    expect(result.status).toBe('playing');
+    expect(result.score).toBe(1);
+    expect(result.merges).toBe(1);
+    expect(result.fx.reducedMotion).toBe(true);
+    expect(result.fx.particles).toBe(0);
+    expect(result.fx.shaking).toBe(false);
+    expect(result.fx.rings).toBeGreaterThan(0);
+    expect(result.fx.texts).toBeGreaterThan(0);
+    expect(result.fx.pops).toBe(0);
+    await expect(page.getByTestId('score')).toHaveText('1');
+    await waitFrames(page, 2);
+    expect(errors).toEqual([]);
+  });
+});

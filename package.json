@@ -1,0 +1,28 @@
+{
+  "name": "shake-it",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shake It — a portrait-first tilt-and-tumble fruit-merge physics game compiled into one self-contained HTML file.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check:build": "node tools/build.mjs --check",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:e2e": "playwright test",
+    "test": "npm run check:build && npm run test:unit && npm run test:e2e",
+    "test:all": "npm run build && npm run test",
+    "prestart": "node tools/build.mjs",
+    "start": "node tools/serve.mjs",
+    "preserve": "node tools/build.mjs",
+    "serve": "node tools/serve.mjs",
+    "simulate": "node tools/simulate.mjs",
+    "replay": "node tools/replay.mjs",
+    "fixture": "node tools/replay.mjs --fixture tests/fixtures/smoke-replay.json"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
