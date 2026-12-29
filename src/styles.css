@@ -224,7 +224,7 @@ button {
   overflow: hidden;
   color: var(--ink);
   font-family: var(--display);
-  font-size: clamp(0.98rem, 4.8vw, 1.45rem);
+  font-size: clamp(0.94rem, 4.8vw, 1.45rem);
   font-weight: 900;
   line-height: 1.08;
   letter-spacing: -0.04em;

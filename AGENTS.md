@@ -21,7 +21,7 @@ Primary product goals, in order:
 npm install                       # dev dependency only (@playwright/test)
 npm run build                     # src/ -> index.html (commit the result)
 npm run test:unit                 # engine/rules/RNG/replay/build/tools — fast, no browser (79 tests)
-npm run test:e2e                  # Playwright phone/small/desktop tests + screenshots (24 tests)
+npm run test:e2e                  # Playwright phone/small/desktop tests + screenshots (25 tests)
 npm test                          # check:build + unit + e2e (does not rewrite index.html)
 npm run test:all                  # build then test
 npm run simulate -- --games 25 --seed sim
@@ -86,7 +86,7 @@ If a source file needs another at load time, put it later in this list and updat
 ### Build and artifact
 
 - `index.html` is generated and **committed**. Every commit that changes `src/` or `tools/build.mjs` must include the rebuilt artifact. `npm run check:build`/`npm test` fail on a stale artifact.
-- The build stays deterministic and dependency-free: no bundler or minifier. `src/js/` files must exactly match `JS_ORDER` (orphans fail the build). Build validators reject inline `<style>`/`<script>` or meta-refresh in the template, any template `src/srcset/poster/data/action/formaction/background`, any `href` that isn't `data:`/`#`, inline `url(...)`, CSS `@import` or non-data `url()`, JS network/loading APIs (`fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, dynamic `import()`, `new Image`, `serviceWorker`, `createElement` of resource-loading tags, `setAttribute` of resource attributes), quoted protocol-relative URLs, and any absolute URL beyond the inline SVG favicon namespace (`http://www.w3.org/2000/svg`). Keep these guards and their negative unit tests.
+- The build stays deterministic and dependency-free: no bundler or minifier. `src/js/` files must exactly match `JS_ORDER` (orphans fail the build). Build validators reject inline `<style>`/`<script>` or meta-refresh in the template, any template `src/srcset/poster/data/action/formaction/background`, any `href` that isn't `data:`/`#`, inline `url(...)` (scanned with a quoted-attribute-aware tag extractor so `>` inside quotes cannot bypass it), CSS `@import`, `image-set()` or non-data `url()`, JS network/loading APIs (`fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon`, dynamic `import()`, `new Image`, `serviceWorker`, `createElement` of resource-loading tags, `setAttribute` of resource attributes), quoted protocol-relative URLs, and any absolute URL beyond the inline SVG favicon namespace (`http://www.w3.org/2000/svg`). Keep these guards and their negative unit tests.
 - Debug hooks and the inspector DOM are created only inside `debug.init()` when `?debug=1`. Don’t put debug markup in the template or hidden debug data in normal DOM; use the debug panel/API.
 
 ### Client

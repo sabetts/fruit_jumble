@@ -405,6 +405,15 @@ test.describe('phone gameplay', () => {
     await page.keyboard.up('ArrowRight');
     await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
 
+    // R recenters during play and clears a held tilt key so the tilt does not spring back.
+    await page.keyboard.down('ArrowRight');
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    await page.keyboard.press('r');
+    await expect(page.locator('#live')).toContainText('Tilt recentered');
+    await waitFrames(page, 6);
+    expect(Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+    await page.keyboard.up('ArrowRight');
+
     // Held/repeat events must not machine-gun pause, mute or toggle overlays.
     const repeated = await page.evaluate(() => {
       const before = window.__shakeIt.snapshot();
@@ -848,6 +857,8 @@ test.describe('phone gameplay', () => {
     await page.keyboard.press('r');
     await expect(page.locator('#live')).toContainText('Tilt recentered');
     await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+    await waitFrames(page, 4);
+    await expect(page.locator('#hint-touch')).toHaveText(/Tip your phone to tumble/);
     // The next orientation event becomes the new neutral baseline at the current pose.
     await fire(40, 62);
     await waitFrames(page, 6);
@@ -858,6 +869,38 @@ test.describe('phone gameplay', () => {
     // Sensor input expires after ~900 ms without events, avoiding a stuck tilt if events stop.
     await page.waitForTimeout(1000);
     await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+    expect(errors).toEqual([]);
+  });
+
+  test('a same-step merge does not overwrite the game-over live announcement', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-over-live' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    const result = await page.evaluate(() => {
+      const si = window.__shakeIt;
+      si.freeze(true);
+      si.setTilt(0, 0);
+      si.clearSpawns();
+      const rim = si.world.RIM_Y;
+      si.addFruit(0, 150, rim - 40);
+      si.addFruit(0, 178, rim - 40);
+      si.setOverfill(si.config.OVERFILL_GRACE - si.config.FIXED_DT);
+      const snap = si.step(si.config.FIXED_DT);
+      return {
+        status: snap.status,
+        score: snap.score,
+        live: document.getElementById('live').textContent,
+        summary: document.getElementById('over-summary').textContent
+      };
+    });
+    expect(result.status).toBe('over');
+    expect(result.score).toBe(1);
+    expect(result.summary).toContain('Score 1.');
+    expect(result.live).toBe('Game over. ' + result.summary);
+    expect(result.live).not.toContain('Merged');
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over');
+    await expect(page.locator('#over-summary')).toHaveText(result.summary);
     expect(errors).toEqual([]);
   });
 

@@ -123,6 +123,8 @@ test('runtime sanity checks catch a transient mid-run corruption even when the f
   badTilt.tiltX = 1.5;
   assert.match(checkStateSanity(badTilt).join(' '), /tiltX out of range/);
 
+  const base = { tier: 0, x: 200, y: 500, vx: 0, vy: 0, angle: 0, spin: 0, r: 14, mass: 196, age: 0 };
+
   const overTier = structuredClone(run.state);
   overTier.maxTier = 0;
   if (overTier.bodies.length === 0) overTier.bodies = [{ id: 1, tier: 2, x: 240, y: 500, vx: 0, vy: 0, angle: 0, spin: 0, r: 25, mass: 625, age: 0 }];
@@ -136,11 +138,22 @@ test('runtime sanity checks catch a transient mid-run corruption even when the f
   assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec vy out of range/);
   badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 0, vy: 200, spin: 99 }];
   assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec spin out of range/);
+  badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 9999, vy: 200, spin: 0 }];
+  assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec vx out of range/);
+
+  const zeroId = structuredClone(run.state);
+  zeroId.bodies = [{ ...base, id: 0 }];
+  assert.match(checkStateSanity(zeroId).join(' '), /invalid id/);
+  const badTier = structuredClone(run.state);
+  badTier.maxTier = 12;
+  badTier.bodies = [{ ...base, id: 1, tier: 99 }];
+  assert.match(checkStateSanity(badTier).join(' '), /invalid tier/);
+  const negAge = structuredClone(run.state);
+  negAge.bodies = [{ ...base, id: 1, age: -1 }];
+  assert.match(checkStateSanity(negAge).join(' '), /negative age/);
 
   const dupIds = structuredClone(run.state);
-  const base = { tier: 0, x: 200, y: 500, vx: 0, vy: 0, angle: 0, spin: 0, r: 14, mass: 196, age: 0 };
   dupIds.bodies = [{ ...base, id: 1 }, { ...base, id: 1, x: 260 }];
-  for (const b of dupIds.bodies) b.r = 14;
   assert.match(checkStateSanity(dupIds).join(' '), /duplicate id/);
 
   const badOverTime = structuredClone(run.state);

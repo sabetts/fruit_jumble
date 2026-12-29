@@ -60,13 +60,13 @@ Read `AGENTS.md` for the full list; the tests enforce these in particular:
 - Replay hashes include tilt, batch timers, RNG, pending spawn specs, `nextId`, `spawnTimer`, `accumulator`, and body `countable`/`touched`/`age`/pose/velocity/angle/spin.
 - The 0.1 s danger presentation debounce lives only in `main.js`/`render.js`; the engine timer and `RULES.md` begin at the first overfull step.
 
-## Browser tests (`tests/e2e/`, 24 tests)
+## Browser tests (`tests/e2e/`, 25 tests)
 
 Run with `npm run test:e2e`. `playwright.config.js` uses one Chromium project and an emulated 390×844 touch phone as the default. Specs load the built file directly through `file://` — there is no web server.
 
 **Network guard:** `openGame`/`openDebug` in `tests/e2e/helpers.js` install a per-page route guard. Only the exact game document (with any `?query`/`#hash`) plus `data:`/`blob:` URLs are allowed; everything else (external URLs, relative file subresources) is aborted and appended to `blockedRequests(page)`. A top-level `test.afterEach` in both spec files asserts that list is empty after every test that used those helpers. Static build validation is a second, independent layer that rejects such references in source.
 
-### `gameplay.spec.js` (16 tests)
+### `gameplay.spec.js` (17 tests)
 
 1. **file:// self-containment + start dialog** — zero network requests, no console/page errors, no external elements, no debug DOM/hook, ladder canvas pixels, no overflow, start modal HUD/canvas are `inert`, start card owns Play + its corner Sound toggle and Tab cycles Play → Sound → Play, blocked requests empty.
 2. **Debug inspector gating and buttons** — exists only with `?debug=1`; hook world (`W,H,TOP_Y,RIM_Y`), status, `setTilt` clamping, frozen tiers; backtick toggles panel; Run 1s/Batch/Game over buttons drive the real state.
@@ -81,8 +81,9 @@ Run with `npm run test:e2e`. `playwright.config.js` uses one Chromium project an
 11. **Real overfill timer + debounce** — `dangerDemo()` builds a deterministic three-Dragon tower; assertive `#alert` announces danger onset, pill hidden at 0.05 s, visible at 0.1 s, hidden when cleared, then real 2.5 s timer ends the game: “Clear the line!” pill, game over, Dragon fruit result, batches/time shown, no new best, hidden danger pill, cleared alert, pinned timer.
 12. **Sound from start and game-over cards** — corner Sound toggles share `aria-pressed`/icon state with menu control, update label and announce via `#live`.
 13. **Drag tilt rolls fruit into a merge** — places two cherries far apart on the floor, real mouse drag tilts right, both roll to the wall and merge (placed ids gone, merges increased).
-14. **Device orientation sensor** — grants simulated `DeviceOrientationEvent.requestPermission`, first event calibrates neutral hold, gamma tip right tilts right, beta tip away lifts gravity up, returning to neutral levels out; `R` recenters (live announcement, zero tilt, next event becomes the new baseline); sensor expires to neutral after ~900 ms without events.
-16. **Denied motion permission fallback** — `requestPermission` resolves `denied`; Play still starts immediately, `#hint-touch` shows “Drag to tilt the crate”, and pointer drag tilting works with no errors.
+14. **Device orientation sensor** — grants simulated `DeviceOrientationEvent.requestPermission`, first event calibrates neutral hold, gamma tip right tilts right, beta tip away lifts gravity up, returning to neutral levels out; `R` recenters (live announcement, zero tilt, keeps the phone hint, next event becomes the new baseline); sensor expires to neutral after ~900 ms without events.
+15. **Denied motion permission fallback** — `requestPermission` resolves `denied`; Play still starts immediately, `#hint-touch` shows “Drag to tilt the crate”, and pointer drag tilting works with no errors.
+16. **Same-step merge + game over** — sets the rot timer one fixed step short, adds a countable matching pair above the rim so the step emits both `merge` and `gameover`; asserts `#live` stays the complete “Game over. …” summary (not overwritten by the merge announcement), the over card shows, and the summary matches `aria-describedby`.
 15. **Reduced motion FX** — context with `reducedMotion: 'reduce'`; a controlled merge keeps rings/text popups but `snapshot().fx` reports `reducedMotion: true`, `particles: 0`, `pops: 0`, `shaking: false` while score/HUD update.
 
 ### `visual.spec.js` (8 tests)
@@ -93,7 +94,7 @@ Run with `npm run test:e2e`. `playwright.config.js` uses one Chromium project an
 - **320×568 small phone** — start/menu fit without scrolling/clipping, start eyebrow gap, HUD countdown/`#N` badge/micro-labels fit and a 6-digit score fits, touch targets incl. Recenter tilt, bottom margin, hint clearance over the floor beam (`small-start.png`, `small-menu.png`, `small-play.png`); compact danger pill within stage and unclipped, debug panel moved to top leaving Play clear and Hide clickable.
 - **1280×800 desktop** — centered framed app ≤430 px wide, no overflow, keyboard-mode notes visible and touch notes hidden (`desktop-start.png`, `desktop-play.png`).
 
-Screenshots go to `test-results/screenshots/` (gitignored) and are taken with `animations: 'disabled'`. Tests use `expect.poll(snapshot)` / debug stepping / `waitFrames` instead of arbitrary sleeps; real waits are only used to prove frozen clocks don't advance and for the real rot timer.
+Screenshots go to `test-results/screenshots/` (gitignored) and are taken with `animations: 'disabled'`. Tests use `expect.poll(snapshot)` / debug stepping / `waitFrames` instead of arbitrary sleeps; real waits are only used to prove frozen clocks don't advance, for the real rot timer, and for the 900 ms sensor stale-expiry check within the sensor test.
 
 Visual review checklist when changing UI:
 

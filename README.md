@@ -39,7 +39,7 @@ Score is the sum of the points for every fruit you create by merging. The queue 
 
 ### How batches and the rot line work
 
-- Batch 1 throws 8 fruit in at once (staggered over ~0.7 s) and the next batch arrives after 9.5 seconds. Each batch after that is 0.3 seconds sooner (down to 4.5 s) and gains one extra fruit every third batch (up to 14).
+- Batch 1 throws 8 fruit in at once (staggered at an ~0.085 s cadence, so about 0.6 s total) and the next batch arrives after 9.5 seconds. Each batch after that is 0.3 seconds sooner (down to 4.5 s) and gains one extra fruit every third batch (up to 14).
 - A freshly thrown fruit is **incoming** and ignored for danger until it falls fully inside the crate (its top edge passes below the line), touches a fruit that is already countable, or has been in play for one second. Freshly thrown fruit bumping or merging with each other overhead stay incoming, so a batch landing on itself cannot flash the warning. Merging a countable fruit above the line stays countable and keeps the timer running; an incoming merge keeps the older parent age so it cannot extend the 1 s backstop.
 - After that, if **any** countable fruit's top edge is above the line, a shared 2.5-second timer runs. A “CLEAR THE LINE!” pill counts it down and the dashed line pulses red once the warning has lasted 0.1 s (so a one-frame bob doesn't flash the warning).
 - If every fruit falls back below the line, or an overhanging fruit merges into something that no longer pokes above it, the timer resets.
@@ -64,7 +64,7 @@ Mobile browsers only expose motion sensors in a secure context, so for physical-
 ## Features
 
 - **Three ways to tilt** — phone orientation (permission prompt handled before batch 1 starts, neutral-hold calibration on Play/Resume/Recenter, 900 ms stale-sensor timeout, denied/no-sensor fallback), press-and-drag virtual tilt (one active drag owns it; releasing returns to live sensor tilt or neutral; a thumb resting in the bottom margin cannot tilt or block a second finger from dragging), and keyboard arrows/WASD (combinations form diagonals, auto-repeat never cancels another held key). Menu **Recenter tilt** or `R` re-zeros the hold; the hint switches to “Drag to tilt the crate” when motion is unavailable.
-- **Big batches thrown in** — seeded batches of 8–14 fruit drop in from the crate lid over ~0.6–1.0 s on an accelerating countdown, with a HUD countdown and `#N` batch badge, batch audio cue and polite live announcement. Freshly thrown fruit bumping or merging overhead never starts the rot warning.
+- **Big batches thrown in** — seeded batches of 8–14 fruit drop in from the crate lid over ~0.6–1.1 s on an accelerating countdown, with a HUD countdown and `#N` batch badge, batch audio cue and polite live announcement. Freshly thrown fruit bumping or merging overhead never starts the rot warning.
 - **Closed-crate tilt physics** — custom deterministic physics with gravity that swings a full 360° around the crate (roll ±60°, pitch from steep-down to straight-up), compound-circle fruit silhouettes (heart-shaped Strawberry, lens Lemon, crescent Banana, teardrop Pear, tall blockish Pineapple, wide ellipse Watermelon, upright oval Dragon fruit), four walls and a lid, friction, stacking, floor/fruit bounce and merge cascades on a fixed 1/120 s timestep with a 24-iteration solver. Merges pop the new fruit and shove neighbours with a deterministic shockwave. No physics library.
 - **Procedural art and sound** — every fruit is drawn on canvas with distinct shapes, patterns, highlights and faces; the dotted paper, closed wooden crate, lid and floor beam, particles, score pops, rings and screen shake are generated at runtime. Synth blips use Web Audio, start only after a gesture, and honour a persistent mute preference. Static scene and fruit art are cached in offscreen canvases.
 - **Phone-first compact layout** that also works on small 320×568 screens and desktop. The header is a single Score / Best / Next batch + `#N` badge / Menu row, the playfield scales up over a reserved 40 px thumb margin, and overlays are real modal dialogs with an inert background, trapped focus, labelled results, a dedicated assertive danger alert and keyboard-only focus rings.
@@ -89,7 +89,7 @@ All test and debugging tools live in the repository.
 
 ```bash
 npm run test:unit      # node:test: engine, rules, RNG, FX, replay fixture, build freshness, tools (79 tests)
-npm run test:e2e       # Playwright: tilt/drag/touch/keyboard/sensor, batches, game over, layouts, screenshots (24 tests)
+npm run test:e2e       # Playwright: tilt/drag/touch/keyboard/sensor, batches, game over, layouts, screenshots (25 tests)
 npm test               # check:build + test:unit + test:e2e (does not modify index.html)
 npm run test:all       # build first, then run everything
 npm run simulate       # headless seeded games with the deterministic tilt bot (balance + stability)
@@ -190,7 +190,7 @@ shake_it/
 
 ## Known limitations
 
-- Automated browser coverage is Chromium (Playwright) with mobile emulation. Device orientation is exercised with synthetic events and a granted-permission stub, not physical hardware; iOS Safari permission prompts, sensor noise and Firefox sensor differences should be spot-checked manually on a device.
+- Automated browser coverage is Chromium (Playwright) with mobile emulation. Device orientation is exercised with synthetic events and granted/denied permission stubs, not physical hardware; iOS Safari permission prompts, sensor noise and Firefox sensor differences should be spot-checked manually on a device.
 - Motion sensors on mobile usually require HTTPS (or localhost); opening `index.html` from `file://` on a phone may disable orientation events, leaving drag and keyboard tilting.
 - Physics is 2D shape-approximated: each fruit is a union of 1–9 collision circles matching its drawn body silhouette. Spin rotates those circles and changes the silhouette orientation for every compound tier, while contacts apply linear impulses plus deterministic spin nudges (no torque-coupled angular solver). Stacked fruit settle with minor residual overlap/slop by design.
 - The bottom margin guard reserves the bottom 40 CSS px plus letterboxing; drag tilting starts from the rest of the playfield. There is no on-screen tilt joystick, so discoverability relies on the start copy, menu/hint text and the phone's natural tilt.

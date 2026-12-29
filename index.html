@@ -234,7 +234,7 @@ button {
   overflow: hidden;
   color: var(--ink);
   font-family: var(--display);
-  font-size: clamp(0.98rem, 4.8vw, 1.45rem);
+  font-size: clamp(0.94rem, 4.8vw, 1.45rem);
   font-weight: 900;
   line-height: 1.08;
   letter-spacing: -0.04em;
@@ -1113,7 +1113,7 @@ button {
           <canvas id="ladder-canvas" class="ladder" width="600" height="104" role="img" aria-label="Fruit progression from cherry to dragon fruit: cherry, strawberry, grape, lime, lemon, banana, peach, orange, apple, pear, pineapple, watermelon, dragon fruit"></canvas>
           <button id="btn-play" class="btn btn-primary" type="button" data-testid="play">Play</button>
           <p class="card-note">
-            <span class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
+            <span class="touch-note">Tip to tumble &middot; drag to tilt</span>
             <span class="kbd-note">Drag or &larr;&uarr;&darr;&rarr; tilt &middot; P pauses</span>
           </p>
         </section>
@@ -4032,6 +4032,7 @@ button {
     let sensorState = 'idle';
     let sensorWaitSince = 0;
     let startingPlay = false;
+    let playRequestId = 0;
     let renderDirty = true;
     // Debug setTilt holds its value until the player touches an input or starts a new game.
     let debugTiltLock = false;
@@ -4276,16 +4277,22 @@ button {
     }
 
     function recenterTilt(announce) {
+      clearHeldInput();
       sensorBaseline = null;
       sensorLive = false;
       sensorTiltX = 0;
       sensorTiltY = 0;
-      if (sensorListening) setSensorState('awaiting');
+      if (sensorListening) {
+        sensorWaitSince = performance.now();
+        setSensorState('awaiting');
+      }
       currentTiltX = 0;
       currentTiltY = 0;
       debugTiltLock = false;
       if (state) engine.setTilt(state, 0, 0);
-      if (announce && el.live) el.live.textContent = 'Tilt recentered. Hold your phone comfortably.';
+      if (announce && el.live) {
+        el.live.textContent = sensorListening ? 'Tilt recentered. Hold your phone comfortably.' : 'Tilt recentered.';
+      }
       renderDirty = true;
     }
 
@@ -4310,6 +4317,9 @@ button {
       state = engine.createGame({ seed });
       bestAtStart = best;
       debugFrozen = false;
+      playRequestId++;
+      startingPlay = false;
+      setPlayBusy(false);
       clearHeldInput();
       resetTiltInput();
       hintDismissed = false;
@@ -4424,8 +4434,15 @@ button {
       return null;
     }
 
+    function setPlayBusy(busy) {
+      if (!el.playBtn) return;
+      el.playBtn.disabled = busy;
+      el.playBtn.textContent = busy ? 'Waiting for motion\u2026' : 'Play';
+    }
+
     function finishBeginPlay() {
       startingPlay = false;
+      setPlayBusy(false);
       if (!state || state.status !== 'ready') return;
       engine.start(state);
       clearHeldInput();
@@ -4447,19 +4464,34 @@ button {
     function beginPlay() {
       if (!state || state.status !== 'ready' || startingPlay) return;
       startingPlay = true;
+      const reqId = ++playRequestId;
       if (!sensorListening) {
         const pending = requestOrientationPermission();
         if (pending && typeof pending.then === 'function') {
           // Wait for the motion prompt to settle so batch 1 does not tick down under the dialog.
+          const ticket = state;
           let settled = false;
           const done = () => {
             if (settled) return;
             settled = true;
             clearTimeout(timer);
+            if (reqId !== playRequestId) return;
+            if (state !== ticket) {
+              startingPlay = false;
+              setPlayBusy(false);
+              return;
+            }
             finishBeginPlay();
           };
-          const timer = setTimeout(done, 4000);
+          const onTimeout = () => {
+            if (settled) return;
+            // No answer after 4 s: start anyway and let the hint fall back to drag.
+            if (sensorState === 'pending') setSensorState('unavailable');
+            done();
+          };
+          const timer = setTimeout(onTimeout, 4000);
           pending.then(done, done);
+          setPlayBusy(true);
           renderDirty = true;
           return;
         }
@@ -4519,6 +4551,7 @@ button {
       let mergesThisCall = 0;
       let gainedThisCall = 0;
       let lastMerge = null;
+      let gameOver = false;
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (ev.type === 'merge') {
@@ -4534,9 +4567,12 @@ button {
           fx.emitGameOver();
           audio.play('gameover');
           endGame();
+          gameOver = true;
           break;
         }
       }
+      // endGame already wrote the complete game-over summary to #live; never overwrite it with merges.
+      if (gameOver) return;
       // Coalesce same-step cascades into one polite announcement so the live region is not spammed.
       if (mergesThisCall === 1 && lastMerge) {
         announcements.push(`Merged into ${tiers.LIST[lastMerge.tier].name}. Plus ${gainedThisCall}. Score ${lastMerge.score}.`);
@@ -4915,6 +4951,11 @@ button {
       version: engine.ENGINE_VERSION
     };
 
+    function fxActive() {
+      const info = fx.getDebug();
+      return info.particles + info.rings + info.texts + info.pops > 0 || info.shaking;
+    }
+
     function tick(now) {
       global.requestAnimationFrame(tick);
       if (!state) return;
@@ -4943,13 +4984,15 @@ button {
           syncBest();
         }
       } else if (state.status === 'over' && !debugFrozen) {
+        const wasActive = fxActive();
         fx.update(rawDt);
+        if (wasActive && !fxActive()) renderDirty = true;
       }
 
       updateHud(false);
       updateDanger();
       updateHint();
-      const shouldRender = state.status === 'playing' || state.status === 'over' || renderDirty;
+      const shouldRender = state.status === 'playing' || renderDirty || (state.status === 'over' && fxActive());
       if (shouldRender) {
         renderer.render(state, { fx, time: now / 1000, reducedMotion: !!(reduceQuery && reduceQuery.matches) });
         renderDirty = false;
