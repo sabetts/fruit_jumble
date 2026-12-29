@@ -2,6 +2,10 @@
 
 **Tip. Tumble. Merge!**
 
+<p align="center">
+  <img src="docs/screenshot-play.png" alt="Shake It gameplay: fruit tumbling inside a wooden crate, with score, next batch countdown and a tip-to-tumble hint" width="340">
+</p>
+
 Shake It is a portrait-first, single-player tilt-and-tumble fruit-merge physics game for phones and desktop. A big batch of fruit is thrown into a closed wooden crate — tip your phone to roll the pile together, merge matching fruit, and keep the crate below the rot line until the next batch lands. See how long you can last.
 
 It is one self-contained HTML file: no install, no server, no accounts, no runtime dependencies, and no network requests. Open [`index.html`](index.html) in any modern browser, or run `npm start` and visit <http://127.0.0.1:8080/>.
