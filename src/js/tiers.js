@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
 
   /**
    * Static fruit ladder, smallest to largest.
@@ -115,7 +115,7 @@
 
   const MERGE_POINTS = Object.freeze(LIST.map((_, tier) => (tier === 0 ? 0 : (tier * (tier + 1)) / 2)));
 
-  SI.tiers = Object.freeze({
+  FJ.tiers = Object.freeze({
     LIST,
     SHAPES,
     COUNT: LIST.length,

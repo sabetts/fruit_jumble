@@ -1,9 +1,9 @@
 {
-  "name": "shake-it",
+  "name": "fruit-jumble",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Shake It — a portrait-first tilt-and-tumble fruit-merge physics game compiled into one self-contained HTML file.",
+  "description": "Fruit Jumble — a portrait-first tilt-and-tumble fruit-merge physics game compiled into one self-contained HTML file.",
   "engines": {
     "node": ">=22"
   },

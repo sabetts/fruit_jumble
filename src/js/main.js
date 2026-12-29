@@ -1,17 +1,17 @@
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
-  const engine = SI.engine;
-  const tiers = SI.tiers;
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
+  const engine = FJ.engine;
+  const tiers = FJ.tiers;
   const { WORLD, CONFIG } = engine;
 
-  const BEST_KEY = 'shakeit.best.v1';
-  const MUTE_KEY = 'shakeit.muted.v1';
+  const BEST_KEY = 'fruitjumble.best.v1';
+  const MUTE_KEY = 'fruitjumble.muted.v1';
   // The engine timer starts immediately, but the loud "clear the line" warning appears after a beat
   // so a one-frame bob above the rim does not flash the pill and red pulse. One shared constant
   // lives in the renderer (single source of truth for UI danger presentation).
-  const DANGER_PILL_THRESHOLD = SI.render.DANGER_VISIBLE_AFTER;
+  const DANGER_PILL_THRESHOLD = FJ.render.DANGER_VISIBLE_AFTER;
   // Dragging this many CSS pixels from the press point reaches full tilt.
   const DRAG_RANGE_PX = 66;
   // Device tilt in degrees from the neutral hold to reach full tilt.
@@ -100,9 +100,9 @@
       live: $('live')
     };
 
-    const renderer = SI.render.createRenderer({ canvas: el.canvas });
-    const fx = SI.fx.createFx({ reducedMotion: !!(reduceQuery && reduceQuery.matches) });
-    const audio = SI.audio.createAudio();
+    const renderer = FJ.render.createRenderer({ canvas: el.canvas });
+    const fx = FJ.fx.createFx({ reducedMotion: !!(reduceQuery && reduceQuery.matches) });
+    const audio = FJ.audio.createAudio();
 
     let state = null;
     let overlayScreen = 'start';
@@ -1322,7 +1322,7 @@
     }
 
     if (debugMode) {
-      debugHandle = SI.debug.init(debugApi);
+      debugHandle = FJ.debug.init(debugApi);
     }
 
     startNewGame();

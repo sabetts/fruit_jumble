@@ -1,5 +1,5 @@
 /**
- * Replay and fixture tool for Shake It.
+ * Replay and fixture tool for Fruit Jumble.
  *
  * Verify the committed smoke fixture:
  *   node tools/replay.mjs --fixture tests/fixtures/smoke-replay.json
@@ -56,7 +56,7 @@ function parseArgs(argv) {
 }
 
 function help() {
-  console.log(`Shake It replay tool
+  console.log(`Fruit Jumble replay tool
 
 Usage:
   node tools/replay.mjs [--fixture PATH]        verify a fixture (default: tests/fixtures/smoke-replay.json)

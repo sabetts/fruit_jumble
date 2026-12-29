@@ -1,5 +1,5 @@
 /**
- * Headless balance + stability simulator for Shake It.
+ * Headless balance + stability simulator for Fruit Jumble.
  *
  * Runs a deterministic tilt bot through full seeded games using the real engine.
  * Use it after changing physics constants, batch sizes/timings, fruit weights or the overfill rule.
@@ -63,7 +63,7 @@ function fmt(n, digits = 1) {
 }
 
 function help() {
-  console.log(`Shake It simulator (bot ${BOT_VERSION})
+  console.log(`Fruit Jumble simulator (bot ${BOT_VERSION})
 
 Usage: node tools/simulate.mjs [options]
   --games N        number of seeded games (default 25)
@@ -140,7 +140,7 @@ function main() {
     console.log(JSON.stringify({ aggregate, games }, null, 2));
   } else {
     const elapsedMs = Date.now() - started;
-    console.log(`Shake It simulator — bot ${BOT_VERSION}`);
+    console.log(`Fruit Jumble simulator — bot ${BOT_VERSION}`);
     console.log(`games ${aggregate.games}  seed base "${args.seed}"  finished ${aggregate.finished}/${aggregate.games}  failures ${failures}  (${elapsedMs} ms)`);
     console.log(`time s   min ${fmt(aggregate.time.min)}  median ${fmt(aggregate.time.median)}  mean ${fmt(aggregate.time.mean)}  max ${fmt(aggregate.time.max)}`);
     console.log(`score    min ${fmt(aggregate.score.min)}  median ${fmt(aggregate.score.median)}  mean ${fmt(aggregate.score.mean)}  max ${fmt(aggregate.score.max)}`);

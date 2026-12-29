@@ -29,7 +29,7 @@ export function createStaticServer(options) {
       }
       const url = new URL(req.url || '/', 'http://localhost');
       if (url.pathname === '/health') {
-        const body = JSON.stringify({ ok: true, game: 'shake-it' });
+        const body = JSON.stringify({ ok: true, game: 'fruit-jumble' });
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
           'Content-Length': Buffer.byteLength(body),
@@ -107,7 +107,7 @@ function main() {
     const address = server.address();
     const port = address.port;
     const shownHost = urlHost(args.host);
-    console.log(`Shake It is running at http://${shownHost}:${port}/`);
+    console.log(`Fruit Jumble is running at http://${shownHost}:${port}/`);
     if (args.host === '0.0.0.0' || args.host === '::') {
       console.log(`Listening on all interfaces (${args.host}:${port}); open the LAN address from a phone on the same Wi-Fi.`);
     }

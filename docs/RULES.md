@@ -1,6 +1,6 @@
-# Shake It rules
+# Fruit Jumble rules
 
-This is the authoritative rules reference for Shake It. Numeric constants below match `src/js/tiers.js`, `src/js/engine.js`, `src/js/main.js` and `src/js/render.js` (UI presentation constants).
+This is the authoritative rules reference for Fruit Jumble. Numeric constants below match `src/js/tiers.js`, `src/js/engine.js`, `src/js/main.js` and `src/js/render.js` (UI presentation constants).
 
 ## Summary
 
@@ -228,7 +228,7 @@ Notes and edge cases:
 ## Score and best score
 
 - `score` starts at 0. Ladder merges add `t*(t+1)/2`; each fuse-fruit annihilation pair adds `BOSS_PAIR_POINTS` (25) and clearing a boss wave adds `BOSS_CLEAR_BONUS` (50).
-- The UI treats best as `max(best, score)` as soon as the score rises, and writes `shakeit.best.v1` to `localStorage` on change. Storage access is wrapped; if it throws, the best still works for the current page session.
+- The UI treats best as `max(best, score)` as soon as the score rises, and writes `fruitjumble.best.v1` to `localStorage` on change. Storage access is wrapped; if it throws, the best still works for the current page session.
 - `newBest` on the results card means `score > best at the start of this run` and `score > 0`.
 - The results card shows score, batches survived, run time (`m:ss`), best and biggest fruit; the eyebrow reads “Bin's full!” for a rot-line loss or “Boss wave failed!” for a boss timeout. Score is an integer displayed in the HUD and results card. Biggest fruit only tracks ladder tiers, not fuse fruit.
 
@@ -259,4 +259,4 @@ Notes and edge cases:
 ## Query parameters
 
 - `?seed=<text>` — use this seed for every new run in the page (including Play again and Start over) instead of a random/time seed.
-- `?debug=1` — create the debug inspector and expose `window.__shakeIt`. Without it, neither the DOM controls nor the hook exist.
+- `?debug=1` — create the debug inspector and expose `window.__fruitJumble`. Without it, neither the DOM controls nor the hook exist.

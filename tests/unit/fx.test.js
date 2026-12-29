@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import '../../src/js/tiers.js';
 import '../../src/js/fx.js';
 
-const { fx, tiers } = globalThis.ShakeIt;
+const { fx, tiers } = globalThis.FruitJumble;
 
 function mergeEvent(tier = 1, bodyId = 7) {
   const def = tiers.LIST[tier];

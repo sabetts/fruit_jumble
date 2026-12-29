@@ -40,7 +40,7 @@ export async function openGame(page, query = '') {
 export async function openDebug(page, { seed = 'e2e', extra = '' } = {}) {
   await guardRequests(page);
   await page.goto(`${GAME_URL}?debug=1&seed=${encodeURIComponent(seed)}${extra}`, { waitUntil: 'load' });
-  await page.waitForFunction(() => !!window.__shakeIt);
+  await page.waitForFunction(() => !!window.__fruitJumble);
 }
 
 export async function waitFrames(page, count = 2) {
@@ -74,20 +74,20 @@ export async function startPlaying(page) {
 }
 
 export async function snapshot(page) {
-  return page.evaluate(() => window.__shakeIt.snapshot());
+  return page.evaluate(() => window.__fruitJumble.snapshot());
 }
 
 export async function debugStep(page, seconds) {
-  return page.evaluate((s) => window.__shakeIt.step(s), seconds);
+  return page.evaluate((s) => window.__fruitJumble.step(s), seconds);
 }
 
 export async function worldToClient(page, worldX, worldY, world) {
   const box = await page.locator('#game').boundingBox();
   if (!box) throw new Error('game canvas is not visible');
   if (!world) {
-    world = await page.evaluate(() => ({ W: window.ShakeIt.engine.WORLD.W, H: window.ShakeIt.engine.WORLD.H }));
+    world = await page.evaluate(() => ({ W: window.FruitJumble.engine.WORLD.W, H: window.FruitJumble.engine.WORLD.H }));
   }
-  const bottomMargin = await page.evaluate(() => window.ShakeIt.render.WORLD_BOTTOM_MARGIN);
+  const bottomMargin = await page.evaluate(() => window.FruitJumble.render.WORLD_BOTTOM_MARGIN);
   const availH = box.height - bottomMargin;
   const scale = Math.min(box.width / world.W, availH / world.H);
   const ox = box.x + (box.width - world.W * scale) / 2;
@@ -132,9 +132,9 @@ export async function touchDragTilt(page, dx, dy, { steps = 6, release = true } 
 /** Build a deterministic, attractive mid-game board with real merges via the debug hook. */
 export async function playDemoBoard(page) {
   await page.evaluate(() => {
-    const si = window.__shakeIt;
+    const si = window.__fruitJumble;
     si.clearSpawns();
-    const { WORLD } = window.ShakeIt.engine;
+    const { WORLD } = window.FruitJumble.engine;
     const floor = WORLD.FLOOR_Y;
     // Two lime pairs merge into lemons (+6 each ... two merges), two cherry pairs into strawberries.
     si.addFruit(3, 76, floor - 32);

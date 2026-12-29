@@ -1,8 +1,8 @@
 (function (global) {
   'use strict';
 
-  const FR = (global.ShakeIt = global.ShakeIt || {});
-  const tiers = FR.tiers;
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
+  const tiers = FJ.tiers;
   const TAU = Math.PI * 2;
   const FONT = '"Arial Rounded MT Bold", "Trebuchet MS", "DejaVu Sans", system-ui, sans-serif';
 
@@ -203,8 +203,8 @@
       shake = 9;
       for (let i = 0; i < 14; i++) {
         particles.push({
-          x: rand(FR.engine.WORLD.LEFT, FR.engine.WORLD.RIGHT),
-          y: FR.engine.WORLD.RIM_Y,
+          x: rand(FJ.engine.WORLD.LEFT, FJ.engine.WORLD.RIGHT),
+          y: FJ.engine.WORLD.RIM_Y,
           vx: rand(-70, 70),
           vy: rand(-220, -80),
           r: rand(2, 4.6),
@@ -380,5 +380,5 @@
     };
   }
 
-  FR.fx = Object.freeze({ createFx });
+  FJ.fx = Object.freeze({ createFx });
 })(globalThis);

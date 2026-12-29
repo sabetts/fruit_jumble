@@ -1,4 +1,4 @@
-# Testing and debugging Shake It
+# Testing and debugging Fruit Jumble
 
 This handbook is for future agents and contributors. Everything needed to build, simulate, replay, debug and browser-test the game lives in this repository.
 
@@ -33,14 +33,14 @@ The game has no runtime dependencies and no build tools beyond `tools/build.mjs`
 
 ## Unit tests (`tests/unit/`, 84 tests)
 
-- **`tiers-rng.test.js`** (5) — 13-tier ladder ordering/radii/palette/weights/points, collision `SHAPES` structure (circle counts and centered single-circle fast-path radius), pinned mulberry32 output for `shake-it`, seed hashing, weighted pick distributions, range/determinism checks.
+- **`tiers-rng.test.js`** (5) — 13-tier ladder ordering/radii/palette/weights/points, collision `SHAPES` structure (circle counts and centered single-circle fast-path radius), pinned mulberry32 output for `fruit-jumble`, seed hashing, weighted pick distributions, range/determinism checks.
 - **`engine.test.js`** (55) — ready/playing/paused/over lifecycle including paused `run()` leaving the accumulator and state byte-identical; early-dump gating/rejection and batch scheduling; boss-wave scheduling every 5th batch with far-apart fuse fruit inside the safe area, scaling 2/4/6… to the 12 cap, paused normal-batch countdown, boss+fuse annihilate (never ladder-merge, one pair per fruit per step, pair points + clear bonus, countdown restart), and boss timeout `overReason='boss'` game over; deterministic first batch scheduling, batch spec bounds, spawn cadence alternating 10/11 fixed steps (average `SPAWN_STAGGER` 0.085 s), spawn `maxTier` update, incoming merge age preservation and countable+incoming merge, batch spawn order and timer-driven next batch with `batch`/`spawn` events; `forceNextBatch`; tilt clamping/non-finite handling and continuous `gravityDir` mapping (right/left/up/steep/diagonal unit vectors, no up-flip discontinuity); gravity push right/left/up to ceiling and back down; settling on floor with spin/angle rest; floor bounce with shrinking second bounce; fruit-vs-fruit bounce off a different tier, matching fruit merging instead of bouncing, top-tier Dragon bounce, `BOUNCE_THRESHOLD` boundary; side wall/ceiling containment under full tilt; Pear/Lemon/Strawberry/Banana silhouette collision edges, compound extents and floor settling; wrapped circular merge angle; rotated extents/containment/overfill top/angle wrap; merge scoring/events for every tier; no top-tier merge; different/far fruit; cascades; three/four-of-a-kind; edge merge clamp; overfill timer/grace exact 2.5 s; incoming exemption (spawned fruit stays exempt above rim, touching a countable fruit ends it, two incoming fruit bumping/merging overhead stay exempt, countable merges stay countable, 1 s fallback); tilted-up gravity pinning fruit at the ceiling until fallback; timer reset/save/reset-on-merge cases; pause freezing timer; `addFruit` validation and crate clamping; `advance` 60/120 Hz vs `run` and frame caps; spawn onto packed crate; dense settled-pile overlap (<2 units) plus spin/angle rest regression; long deterministic batch sessions ending in `over`; deterministic tilt scripts.
 - **`fx.test.js`** (4) — merge scale pop envelope/expiry, large-tier amplitude taper, reduced-motion suppression and dynamic toggle clearing in-flight pops, boss spawn/annihilate/clear effects under normal and reduced motion.
-- **`build.test.js`** (7) — committed `index.html` exactly matches `buildHtml()`; deterministic output; explicit module order and manifest exactness; one inline script, no external subresources/network APIs, payload under 200 KB; negative validator tests for relative/external URL variants including quoted `>` attributes, CSS `@import`/`url()`/`image-set()`, forbidden JS APIs, stray modules, duplicate manifest entries, `validateOutputHtml` unresolved markers/external URLs; debug hook (`window.__shakeIt`) gated behind `?debug=1`.
+- **`build.test.js`** (7) — committed `index.html` exactly matches `buildHtml()`; deterministic output; explicit module order and manifest exactness; one inline script, no external subresources/network APIs, payload under 200 KB; negative validator tests for relative/external URL variants including quoted `>` attributes, CSS `@import`/`url()`/`image-set()`, forbidden JS APIs, stray modules, duplicate manifest entries, `validateOutputHtml` unresolved markers/external URLs; debug hook (`window.__fruitJumble`) gated behind `?debug=1`.
 - **`replay.test.js`** (7) — committed smoke fixture (`tumble-v2`, expected `bossRound`) replays to the exact state hash; re-recording the same seed reproduces identical tilt actions/hash; tampering with expected score or one tilt action is detected; fixture builder is deterministic and refuses invalid/non-terminating runs; strict schema tests reject `{}`, missing/extra expected keys, non-over status, wrong metadata (`bot` must be `tumble-v2`), unsorted/negative/beyond-max steps, non-finite/out-of-range tilt actions; trailing unreachable actions fail verification; runtime sanity catches transient corruption (non-finite body, ceiling escape, out-of-range tilt, spin cap, exceeding `maxTier`, duplicate body ids, invalid `overTime`, out-of-bounds spawn specs, invalid boss flags/tiers/spawn bounds, invalid boss counters/`overReason`).
 - **`tools.test.js`** (6) — static server serves only `/`, `/index.html`, `/health` (404 for source/traversal, 405 for POST, HEAD headers/no body, generic 500 without path leak when `index.html` is unavailable); server CLI validation; simulator CLI `--help`, runs a real game, rejects bad/missing options and produces byte-identical `--json` output; replay CLI `--help` (no `--bot-seed`), verifies the committed fixture, rejects hollow/malformed fixtures, refuses to write non-terminating/invalid-time fixtures.
 
-Unit tests import the browser-safe source files directly (`tiers.js`, `rng.js`, `engine.js`, `fx.js`) as side-effect ESM imports; Node tools load the engine through `tools/lib/load-engine.mjs`. The engine sources are IIFEs attached to `globalThis.ShakeIt`, so there is no duplicate logic between Node and browser.
+Unit tests import the browser-safe source files directly (`tiers.js`, `rng.js`, `engine.js`, `fx.js`) as side-effect ESM imports; Node tools load the engine through `tools/lib/load-engine.mjs`. The engine sources are IIFEs attached to `globalThis.FruitJumble`, so there is no duplicate logic between Node and browser.
 
 ## Engine invariants worth remembering
 
@@ -78,7 +78,7 @@ Run with `npm run test:e2e`. `playwright.config.js` uses one Chromium project an
 6. **Bottom margin guard + second pointer isolation** — press/drag in the bottom margin leaves tilt at 0; a thumb resting in the margin (primary touch) does not block a second non-primary finger from starting a drag on the playfield; once a drag is active a second pointer cannot hijack it; release returns to neutral.
 7. **Keyboard, auto-repeat, menu modal and focus behavior** — arrows/A/D/W hold tilt and spring back, `.kbd` outline appears; Right+Down form a normalized diagonal, auto-repeat keeps the other held key, releasing one key leaves the other active; repeat events ignored for pause/mute/Space; `P` opens the menu, freezes time and focuses Resume; focus cycles Resume → Start over → Recenter tilt → Sound → Resume, repeat Tab stays trapped; Escape resumes and returns focus to canvas; HUD inert toggles; Menu button + Resume with mouse; constant-label `aria-pressed` mute toggle with Sound label/icon swaps; AT-style `.click()` toggles without stealing focus; Resume returns focus so keyboard tilt works; Start over takes two taps and resets score/batches with the same seed.
 8. **visibilitychange auto-pause** — hidden document pauses, opens menu, freezes time; Escape resumes.
-9. **Game over/results/new best/Play again/persistence** — controlled merge, `forceGameOver`, checks result card values (score, best, biggest fruit, batches, `1 batch` pluralization, formatted time), New best badge, `aria-describedby` summary, `#live` announcement, inert background, over-dialog focus cycle, frozen time; Play again restarts with URL seed and best retained; reload restores best from `localStorage` (`shakeit.best.v1`).
+9. **Game over/results/new best/Play again/persistence** — controlled merge, `forceGameOver`, checks result card values (score, best, biggest fruit, batches, `1 batch` pluralization, formatted time), New best badge, `aria-describedby` summary, `#live` announcement, inert background, over-dialog focus cycle, frozen time; Play again restarts with URL seed and best retained; reload restores best from `localStorage` (`fruitjumble.best.v1`).
 10. **Blocked localStorage** — throwing Storage methods; merge, game over, results, Play again and mute still work without page errors.
 11. **Real overfill timer + debounce** — `dangerDemo()` builds a deterministic three-Dragon tower; assertive `#alert` announces danger onset, pill hidden at 0.05 s, visible at 0.1 s, hidden when cleared, then real 2.5 s timer ends the game: “Clear the line!” pill, game over, Dragon fruit result, batches/time shown, no new best, hidden danger pill, cleared alert, pinned timer.
 12. **Sound from start and game-over cards** — corner Sound toggles share `aria-pressed`/icon state with menu control, update label and announce via `#live`.
@@ -113,9 +113,9 @@ Open `index.html?debug=1` (optionally `&seed=YOUR_SEED`). Debug mode creates on 
 
 - **Inspector panel** with FPS, state, simulated time, score, best, body count, overfull count, rot timer, pending spawns, batch count, next-batch timer, tilt, gravity direction, merges and seed. Buttons: **Run 1s** (deterministic `engine.run`), **Batch** (`nextBatch` — schedules the next batch immediately), **Danger** (`dangerDemo` — deterministic reset to a three-Dragon tower and 0.25 s advance), **Game over**, **Hide `` ` ``**. It sits at the bottom of the stage on normal phones, moves to the top of the stage under `max-width:380px` or `max-height:640px` (so Play/Hide stay reachable at 320×568), and is fixed top-left on ≥1000 px desktops.
 - **Keyboard shortcut** `` ` `` toggles the panel.
-- **`window.__shakeIt`** hook. Both the panel DOM and hook are created only inside `debug.init()`, which `main.js` calls only when `debug=1`. Normal play has no `#debug-panel` element and no global hook.
+- **`window.__fruitJumble`** hook. Both the panel DOM and hook are created only inside `debug.init()`, which `main.js` calls only when `debug=1`. Normal play has no `#debug-panel` element and no global hook.
 
-### `window.__shakeIt` API
+### `window.__fruitJumble` API
 
 | Call | Returns / effect |
 |---|---|
@@ -151,7 +151,7 @@ The simulator loads the exact engine in Node and plays full games with a determi
 ```bash
 node tools/simulate.mjs --games 25 --seed review
 node tools/simulate.mjs --games 8 --seed tune --verbose
-node tools/simulate.mjs --games 50 --seed balance --json > /tmp/shake-it-sim.json
+node tools/simulate.mjs --games 50 --seed balance --json > /tmp/fruit-jumble-sim.json
 ```
 
 Options: `--games N` (default 25), `--seed TEXT` (default `sim`), `--max-time SEC` (default 300), `--json`, `--verbose`/`-v`, `--help`. Missing values, non-positive/non-numeric counts/times and unknown flags fail with a `simulate:` error and non-zero exit code.
@@ -159,7 +159,7 @@ Options: `--games N` (default 25), `--seed TEXT` (default `sim`), `--max-time SE
 Output summary (example from `--games 25 --seed review`, bot `tumble-v2`):
 
 ```text
-Shake It simulator — bot tumble-v2
+Fruit Jumble simulator — bot tumble-v2
 games 25  seed base "review"  finished 25/25  failures 0  (… ms)
 time s   min 95.3  median 189.6  mean 185.4  max 289.2
 score    min 587  median 2356  mean 2357.3  max 4379

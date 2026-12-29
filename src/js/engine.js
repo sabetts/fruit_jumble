@@ -1,12 +1,12 @@
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
-  const tiers = SI.tiers;
-  const rng = SI.rng;
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
+  const tiers = FJ.tiers;
+  const rng = FJ.rng;
 
   /**
-   * Shake It's deterministic 2D physics + merge + batch rules.
+   * Fruit Jumble's deterministic 2D physics + merge + batch rules.
    * Everything here is plain data and fixed-timestep simulation: no DOM, no canvas,
    * no wall clock and no Math.random. The browser loop, tools and tests all share it.
    */
@@ -330,7 +330,7 @@
 
   function createGame(seedOrOptions) {
     const options = seedOrOptions && typeof seedOrOptions === 'object' ? seedOrOptions : { seed: seedOrOptions };
-    const seed = options.seed === undefined ? 'shake-it' : options.seed;
+    const seed = options.seed === undefined ? 'fruit-jumble' : options.seed;
     return {
       version: ENGINE_VERSION,
       seed,
@@ -1027,7 +1027,7 @@
     return n;
   }
 
-  SI.engine = Object.freeze({
+  FJ.engine = Object.freeze({
     ENGINE_VERSION,
     CONFIG,
     WORLD,

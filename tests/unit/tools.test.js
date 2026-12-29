@@ -40,7 +40,7 @@ test('serve.mjs serves only the built game and health endpoint', async () => {
     assert.equal(home.headers.get('cache-control'), 'no-store');
     assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
     const html = await home.text();
-    assert.match(html, /<title>Shake It<\/title>/);
+    assert.match(html, /<title>Fruit Jumble<\/title>/);
     assert.match(html, /<canvas id="game"/);
 
     const withQuery = await fetch(base + '/index.html?debug=1');
@@ -48,7 +48,7 @@ test('serve.mjs serves only the built game and health endpoint', async () => {
 
     const health = await fetch(base + '/health');
     assert.equal(health.status, 200);
-    assert.deepEqual(await health.json(), { ok: true, game: 'shake-it' });
+    assert.deepEqual(await health.json(), { ok: true, game: 'fruit-jumble' });
 
     const missing = await fetch(base + '/src/js/engine.js');
     assert.equal(missing.status, 404, 'source files are not exposed by the game server');
@@ -114,7 +114,7 @@ test('serve CLI validates options and missing values', async () => {
 test('simulate CLI runs real seeded games, rejects bad input and produces deterministic JSON', async () => {
   const help = await runCli(['tools/simulate.mjs', '--help']);
   assert.equal(help.code, 0);
-  assert.match(help.stdout, /Shake It simulator/);
+  assert.match(help.stdout, /Fruit Jumble simulator/);
   assert.match(help.stdout, /Usage: node tools\/simulate\.mjs/);
   const ok = await runCli(['tools/simulate.mjs', '--games', '1', '--seed', 'unit']);
   assert.equal(ok.code, 0, ok.stderr);
@@ -150,7 +150,7 @@ test('simulate CLI runs real seeded games, rejects bad input and produces determ
 test('replay CLI verifies the committed fixture and rejects malformed fixtures/options', async () => {
   const help = await runCli(['tools/replay.mjs', '--help']);
   assert.equal(help.code, 0);
-  assert.match(help.stdout, /Shake It replay tool/);
+  assert.match(help.stdout, /Fruit Jumble replay tool/);
   assert.doesNotMatch(help.stdout, /--bot-seed/);
   const pass = await runCli(['tools/replay.mjs', '--fixture', 'tests/fixtures/smoke-replay.json']);
   assert.equal(pass.code, 0, pass.stderr);
@@ -158,7 +158,7 @@ test('replay CLI verifies the committed fixture and rejects malformed fixtures/o
   assert.match(pass.stdout, /result: over\b/);
   assert.match(pass.stdout, /stateHash=cyrb53:/);
 
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'shake-it-test-'));
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'fruit-jumble-test-'));
   try {
     const hollow = path.join(dir, 'hollow.json');
     await writeFile(hollow, '{}\n');

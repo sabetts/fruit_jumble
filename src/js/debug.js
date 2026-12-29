@@ -1,10 +1,10 @@
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
 
   /**
-   * Debug-only panel + window.__shakeIt hook. main.js calls init() only when the URL
+   * Debug-only panel + window.__fruitJumble hook. main.js calls init() only when the URL
    * contains ?debug=1, so normal play ships with no debug globals or controls.
    */
   function init(api) {
@@ -89,7 +89,7 @@
       tiers: api.tiers,
       version: api.version
     });
-    global.__shakeIt = hook;
+    global.__fruitJumble = hook;
 
     return {
       hook,
@@ -100,5 +100,5 @@
     };
   }
 
-  SI.debug = Object.freeze({ init });
+  FJ.debug = Object.freeze({ init });
 })(globalThis);

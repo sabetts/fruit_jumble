@@ -26,7 +26,7 @@ function formatClock(seconds) {
 async function addMergingPair(page, tier = 0, x = 180) {
   return page.evaluate(
     ({ tier, x }) => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       const floor = si.world.FLOOR_Y;
       const r = si.tiers[tier].r;
       si.addFruit(tier, x, floor - r);
@@ -47,12 +47,12 @@ test.describe('phone gameplay', () => {
   test('loads from file:// with zero network requests, no console errors, no debug DOM and an inert background behind the start dialog', async ({ page }) => {
     const errors = watchErrors(page);
     await openGame(page);
-    await expect(page).toHaveTitle('Shake It');
+    await expect(page).toHaveTitle('Fruit Jumble');
     await expect(page.getByTestId('play')).toBeVisible();
     await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'start');
     await expect(page.locator('#card-start')).toBeVisible();
     await expect(page.locator('#debug-panel')).toHaveCount(0);
-    expect(await page.evaluate(() => typeof window.__shakeIt)).toBe('undefined');
+    expect(await page.evaluate(() => typeof window.__fruitJumble)).toBe('undefined');
     expect(await page.evaluate(() => document.querySelectorAll('script[src], link[rel="stylesheet"], img[src], iframe[src], audio[src], video[src], source[src], object[data]').length)).toBe(0);
     expect(await page.evaluate(() => location.protocol)).toBe('file:');
 
@@ -104,12 +104,12 @@ test.describe('phone gameplay', () => {
     await openDebug(page, { seed: 'e2e-debug' });
     await expect(page.locator('#debug-panel')).toBeVisible();
     const info = await page.evaluate(() => ({
-      hasHook: typeof window.__shakeIt === 'object',
-      world: window.__shakeIt.world,
-      status: window.__shakeIt.snapshot().status,
-      tilt: window.__shakeIt.setTilt(0.5, -0.25),
-      clamped: window.__shakeIt.setTilt(9, -9),
-      tiersFrozen: Object.isFrozen(window.__shakeIt.tiers) && Object.isFrozen(window.__shakeIt.tiers[0])
+      hasHook: typeof window.__fruitJumble === 'object',
+      world: window.__fruitJumble.world,
+      status: window.__fruitJumble.snapshot().status,
+      tilt: window.__fruitJumble.setTilt(0.5, -0.25),
+      clamped: window.__fruitJumble.setTilt(9, -9),
+      tiersFrozen: Object.isFrozen(window.__fruitJumble.tiers) && Object.isFrozen(window.__fruitJumble.tiers[0])
     }));
     expect(info.hasHook).toBe(true);
     expect(info.world).toMatchObject({ W: 448, H: 772, TOP_Y: 24, RIM_Y: 178 });
@@ -123,7 +123,7 @@ test.describe('phone gameplay', () => {
     await page.keyboard.press('Backquote');
     await expect(page.locator('#debug-panel')).toBeVisible();
 
-    await page.evaluate(() => window.__shakeIt.start());
+    await page.evaluate(() => window.__fruitJumble.start());
     await expect(page.getByRole('button', { name: 'Run 1s' })).toBeVisible();
     await page.getByRole('button', { name: 'Run 1s' }).click();
     let snap = await snapshot(page);
@@ -146,7 +146,7 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     // Keep the controlled merge isolated from the first batch (tilt input still works normally).
-    await page.evaluate(() => window.__shakeIt.clearSpawns());
+    await page.evaluate(() => window.__fruitJumble.clearSpawns());
     expect(await focusId(page)).toBe('game');
     // Started with a pointer, so the keyboard-only focus frame is not shown.
     expect(await page.evaluate(() => getComputedStyle(document.getElementById('game')).outlineStyle)).toBe('none');
@@ -173,9 +173,9 @@ test.describe('phone gameplay', () => {
     await expect.poll(async () => Math.abs((await snapshot(page)).tiltY)).toBeLessThan(0.05);
 
     // A real merge updates score, best, biggest fruit and the over card later.
-    await page.evaluate(() => window.__shakeIt.freeze(true));
+    await page.evaluate(() => window.__fruitJumble.freeze(true));
     const merged = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.setTilt(0, 0);
       si.clearSpawns();
       const floor = si.world.FLOOR_Y;
@@ -199,7 +199,7 @@ test.describe('phone gameplay', () => {
     await openDebug(page, { seed: 'e2e-batches' });
     await hideDebugPanel(page);
     await startPlaying(page);
-    await page.evaluate(() => window.__shakeIt.freeze(true));
+    await page.evaluate(() => window.__fruitJumble.freeze(true));
 
     let snap = await debugStep(page, 0.2);
     expect(snap.batches).toBe(1);
@@ -221,7 +221,7 @@ test.describe('phone gameplay', () => {
     expect(snap.pendingSpawns).toBeGreaterThan(0);
 
     // Tilting fully up pulls existing fruit from the floor to the ceiling and starts the rot timer.
-    await page.evaluate(() => window.__shakeIt.setTilt(0, -1));
+    await page.evaluate(() => window.__fruitJumble.setTilt(0, -1));
     snap = await debugStep(page, 1.1);
     expect(snap.status).toBe('playing');
     expect(snap.tiltY).toBe(-1);
@@ -264,7 +264,7 @@ test.describe('phone gameplay', () => {
 
     // Bottom paper margin: press and drag there is ignored.
     const box = await page.locator('#game').boundingBox();
-    const margin = await page.evaluate(() => window.ShakeIt.render.WORLD_BOTTOM_MARGIN);
+    const margin = await page.evaluate(() => window.FruitJumble.render.WORLD_BOTTOM_MARGIN);
     const x = box.x + box.width * 0.5;
     const y = box.y + box.height - Math.max(4, margin / 2);
     await page.mouse.move(x, y);
@@ -282,7 +282,7 @@ test.describe('phone gameplay', () => {
     const playPoint = await worldToClient(page, 224, 430);
     const afterThumb = await page.evaluate(
       ({ marginPoint, playPoint }) => {
-        const si = window.__shakeIt;
+        const si = window.__fruitJumble;
         const canvas = document.getElementById('game');
         const pe = (type, id, primary, pt, buttons) =>
           new PointerEvent(type, {
@@ -317,7 +317,7 @@ test.describe('phone gameplay', () => {
     const b = await worldToClient(page, 360, 430);
     const result = await page.evaluate(
       ({ a, b }) => {
-        const si = window.__shakeIt;
+        const si = window.__fruitJumble;
         const canvas = document.getElementById('game');
         const pe = (type, id, primary, pt, buttons) =>
           new PointerEvent(type, {
@@ -408,19 +408,22 @@ test.describe('phone gameplay', () => {
     // R recenters during play and clears a held tilt key so the tilt does not spring back.
     await page.keyboard.down('ArrowRight');
     await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
-    await page.keyboard.press('r');
-    await expect(page.locator('#live')).toContainText('Tilt recentered');
+    const recenterLive = await page.evaluate(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }));
+      return document.getElementById('live').textContent;
+    });
+    expect(recenterLive).toContain('Tilt recentered');
     await waitFrames(page, 6);
     expect(Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
     await page.keyboard.up('ArrowRight');
 
     // Held/repeat events must not machine-gun pause, mute or toggle overlays.
     const repeated = await page.evaluate(() => {
-      const before = window.__shakeIt.snapshot();
+      const before = window.__fruitJumble.snapshot();
       for (const key of ['p', 'P', 'Escape', 'm', ' ']) {
         document.dispatchEvent(new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true }));
       }
-      const after = window.__shakeIt.snapshot();
+      const after = window.__fruitJumble.snapshot();
       return {
         status: after.status,
         overlayHidden: document.getElementById('overlay').hidden,
@@ -572,7 +575,7 @@ test.describe('phone gameplay', () => {
 
     // Freeze the realtime loop and earn exactly one point by merging two cherries.
     const merged = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(true);
       si.setTilt(0, 0);
       si.clearSpawns();
@@ -589,7 +592,7 @@ test.describe('phone gameplay', () => {
     await expect(page.getByTestId('score')).toHaveText('1');
     await expect(page.getByTestId('best')).toHaveText('1');
 
-    const over = await page.evaluate(() => window.__shakeIt.forceGameOver());
+    const over = await page.evaluate(() => window.__fruitJumble.forceGameOver());
     const duration = formatClock(over.time);
     await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over');
     await expect(page.locator('#card-over')).toBeVisible();
@@ -638,10 +641,10 @@ test.describe('phone gameplay', () => {
 
     // Reloading restores best from localStorage.
     await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => !!window.__shakeIt);
+    await page.waitForFunction(() => !!window.__fruitJumble);
     await expect(page.getByTestId('best')).toHaveText('1');
     await expect(page.getByTestId('play')).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem('shakeit.best.v1'))).toBe('1');
+    expect(await page.evaluate(() => localStorage.getItem('fruitjumble.best.v1'))).toBe('1');
     expect((await snapshot(page)).best).toBe(1);
     expect(errors).toEqual([]);
   });
@@ -660,7 +663,7 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const prepared = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(true);
       si.clearSpawns();
       return si.snapshot();
@@ -671,7 +674,7 @@ test.describe('phone gameplay', () => {
     expect(snap.best).toBe(1);
     await expect(page.getByTestId('best')).toHaveText('1');
 
-    await page.evaluate(() => window.__shakeIt.forceGameOver());
+    await page.evaluate(() => window.__fruitJumble.forceGameOver());
     await expect(page.locator('#card-over')).toBeVisible();
     await expect(page.getByTestId('over-score')).toHaveText('1');
     await expect(page.getByTestId('over-best')).toHaveText('1');
@@ -701,7 +704,7 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
 
-    const afterDemo = await page.evaluate(() => window.__shakeIt.dangerDemo());
+    const afterDemo = await page.evaluate(() => window.__fruitJumble.dangerDemo());
     expect(afterDemo.status).toBe('playing');
     expect(afterDemo.overfullCount).toBe(1);
     expect(afterDemo.overfillTimer).toBeGreaterThan(0.2);
@@ -714,7 +717,7 @@ test.describe('phone gameplay', () => {
 
     // Presentation debounce: below the shared 0.1 s threshold the pill stays hidden; at/above it appears.
     const thresholds = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       const pill = document.getElementById('danger');
       si.freeze(true);
       si.setOverfill(0.05);
@@ -768,7 +771,7 @@ test.describe('phone gameplay', () => {
 
     await page.getByTestId('play').click();
     await expect(page.locator('#overlay')).toBeHidden();
-    await page.evaluate(() => window.__shakeIt.forceGameOver());
+    await page.evaluate(() => window.__fruitJumble.forceGameOver());
     await expect(page.locator('#card-over')).toBeVisible();
     const overSound = page.locator('#btn-over-sound');
     await expect(overSound).toBeVisible();
@@ -787,7 +790,7 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const setup = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.clearBodies();
       const floor = si.world.FLOOR_Y;
       const r = si.tiers[0].r;
@@ -855,8 +858,11 @@ test.describe('phone gameplay', () => {
     // R recenters: it re-zeros the hold at the current pose and announces the change.
     await fire(40, 62);
     await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
-    await page.keyboard.press('r');
-    await expect(page.locator('#live')).toContainText('Tilt recentered');
+    const recenterLive = await page.evaluate(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }));
+      return document.getElementById('live').textContent;
+    });
+    expect(recenterLive).toContain('Tilt recentered');
     await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
     await waitFrames(page, 4);
     await expect(page.locator('#hint-touch')).toHaveText(/Tip your phone to tumble/);
@@ -879,7 +885,7 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const result = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(true);
       si.setTilt(0, 0);
       si.clearSpawns();
@@ -911,7 +917,7 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(true);
       si.setTilt(0, 0);
     });
@@ -954,7 +960,7 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const scheduled = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(true);
       si.setTilt(0, 0);
       si.clearSpawns();
@@ -980,7 +986,7 @@ test.describe('phone gameplay', () => {
     await expect(page.getByTestId('batch-num')).toHaveText('!2');
     await expect(page.getByTestId('next-label')).toHaveText('Boss wave');
     // Danger and boss pills share the top stack without overlapping when both are live.
-    await page.evaluate(() => window.__shakeIt.setOverfill(1.2));
+    await page.evaluate(() => window.__fruitJumble.setOverfill(1.2));
     await waitFrames(page, 2);
     await expect(page.locator('#danger')).toBeVisible();
     const stacked = await page.evaluate(() => {
@@ -989,7 +995,7 @@ test.describe('phone gameplay', () => {
       return { gap: danger.top - boss.bottom };
     });
     expect(stacked.gap).toBeGreaterThanOrEqual(0);
-    await page.evaluate(() => window.__shakeIt.setOverfill(0));
+    await page.evaluate(() => window.__fruitJumble.setOverfill(0));
     await waitFrames(page, 2);
     await expect(page.locator('#danger')).toBeHidden();
     const timerBefore = snap.bossTimer;
@@ -999,15 +1005,15 @@ test.describe('phone gameplay', () => {
 
     // Annihilate the pair via debug placement and verify scoring + wave clear UI.
     const cleared = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.newGame('e2e-boss-clear-end');
       si.start();
       return si.snapshot().status;
     });
     void cleared;
-    await page.waitForFunction(() => window.__shakeIt.snapshot().status === 'playing');
+    await page.waitForFunction(() => window.__fruitJumble.snapshot().status === 'playing');
     await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(true);
       si.setTilt(0, 0);
       si.clearSpawns();
@@ -1041,7 +1047,7 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const scheduled = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(true);
       si.setTilt(0, 0);
       si.clearSpawns();
@@ -1098,7 +1104,7 @@ test.describe('reduced motion preference', () => {
     expect(await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
     await startPlaying(page);
     const result = await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(true);
       si.setTilt(0, 0);
       const floor = si.world.FLOOR_Y;

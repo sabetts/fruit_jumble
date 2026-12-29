@@ -150,9 +150,9 @@ test('debug hooks are documented and gated behind ?debug=1', async () => {
   const debug = await readFile(path.join(ROOT, 'src/js/debug.js'), 'utf8');
   assert.ok(main.includes("params.get('debug') === '1'"));
   assert.ok(main.includes('if (debugMode) {'));
-  assert.ok(debug.includes('global.__shakeIt = hook'));
+  assert.ok(debug.includes('global.__fruitJumble = hook'));
   const html = await buildHtml();
   // The hook is only assigned inside debug.init(), which main calls only when ?debug=1.
-  assert.ok(html.includes('global.__shakeIt = hook'));
+  assert.ok(html.includes('global.__fruitJumble = hook'));
   assert.ok(html.includes('if (debugMode) {'));
 });

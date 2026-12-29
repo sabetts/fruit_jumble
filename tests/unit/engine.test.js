@@ -5,7 +5,7 @@ import '../../src/js/tiers.js';
 import '../../src/js/rng.js';
 import '../../src/js/engine.js';
 
-const { engine, tiers } = globalThis.ShakeIt;
+const { engine, tiers } = globalThis.FruitJumble;
 const { WORLD, CONFIG } = engine;
 const FIXED_DT = CONFIG.FIXED_DT;
 const FLOOR = WORLD.FLOOR_Y;
@@ -87,7 +87,7 @@ test('createGame builds a deterministic ready state with no fruit yet', () => {
   assert.deepEqual(engine.gravityDir(a.tiltX, a.tiltY), { x: 0, y: 1 });
 
   const defaults = engine.createGame();
-  assert.equal(defaults.seed, 'shake-it');
+  assert.equal(defaults.seed, 'fruit-jumble');
 
   // Different seeds deal different first batches once started.
   const queues = new Set();

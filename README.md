@@ -1,12 +1,12 @@
-# Shake It
+# Fruit Jumble
 
 **Tip. Tumble. Merge!**
 
 <p align="center">
-  <img src="docs/screenshot-play.png" alt="Shake It gameplay: fruit tumbling inside a wooden crate, with score, next batch countdown and a tip-to-tumble hint" width="340">
+  <img src="docs/screenshot-play.png" alt="Fruit Jumble gameplay: fruit tumbling inside a wooden crate, with score, next batch countdown and a tip-to-tumble hint" width="340">
 </p>
 
-Shake It is a portrait-first, single-player tilt-and-tumble fruit-merge physics game for phones and desktop. A big batch of fruit is thrown into a closed wooden crate — tip your phone to roll the pile together, merge matching fruit, and keep the crate below the rot line until the next batch lands. See how long you can last.
+Fruit Jumble is a portrait-first, single-player tilt-and-tumble fruit-merge physics game for phones and desktop. A big batch of fruit is thrown into a closed wooden crate — tip your phone to roll the pile together, merge matching fruit, and keep the crate below the rot line until the next batch lands. See how long you can last.
 
 It is one self-contained HTML file: no install, no server, no accounts, no runtime dependencies, and no network requests. Open [`index.html`](index.html) in any modern browser, or run `npm start` and visit <http://127.0.0.1:8080/>.
 
@@ -89,7 +89,7 @@ Pull requests trigger the build/check/test job only — deploys are skipped for 
 - **High-contrast controls** — primary buttons meet WCAG AA contrast, and labels are readable at 320 px. The menu button is a compact 36 px control with a 44 px hit area.
 - **Best score** persists in `localStorage` (guarded so private mode or blocked storage cannot break play).
 - **Reduced motion** removes screen shake, heavy particles and animated danger dashes while keeping every number and warning.
-- **Debug mode** (`?debug=1`) creates the on-screen inspector and `window.__shakeIt` test hook on demand. Normal play ships with no debug DOM, globals or controls.
+- **Debug mode** (`?debug=1`) creates the on-screen inspector and `window.__fruitJumble` test hook on demand. Normal play ships with no debug DOM, globals or controls.
 
 ## Build
 
@@ -129,13 +129,13 @@ E2E tests load `index.html` directly via `file://`. Every Playwright page opened
 
 ### Debug mode
 
-Add `?debug=1` to the URL to show the inspector panel (toggle it with `` ` ``) and expose `window.__shakeIt`. Add `&seed=anything` to make batches reproducible.
+Add `?debug=1` to the URL to show the inspector panel (toggle it with `` ` ``) and expose `window.__fruitJumble`. Add `&seed=anything` to make batches reproducible.
 
 ```text
 http://127.0.0.1:8080/?debug=1&seed=my-debug-run
 ```
 
-`window.__shakeIt` provides `snapshot()`, `newGame(seed)`, `start()`, `pause()`, `resume()`, `setTilt(x, y)`, `step(seconds)`, `nextBatch()`, `clearSpawns()`, `clearBodies()`, `addFruit(tier, x, y, opts)`, `addBossFruit(x, y, opts)`, `setOverfill(seconds)`, `dangerDemo()`, `forceGameOver()`, `freeze(value)`, plus frozen `world`, `config`, a frozen `tiers` array, and `version`. The panel exposes Run 1s, Batch, Danger, Game over and Hide buttons. Without `?debug=1`, the inspector DOM, its controls and the hook are not created at all.
+`window.__fruitJumble` provides `snapshot()`, `newGame(seed)`, `start()`, `pause()`, `resume()`, `setTilt(x, y)`, `step(seconds)`, `nextBatch()`, `clearSpawns()`, `clearBodies()`, `addFruit(tier, x, y, opts)`, `addBossFruit(x, y, opts)`, `setOverfill(seconds)`, `dangerDemo()`, `forceGameOver()`, `freeze(value)`, plus frozen `world`, `config`, a frozen `tiers` array, and `version`. The panel exposes Run 1s, Batch, Danger, Game over and Hide buttons. Without `?debug=1`, the inspector DOM, its controls and the hook are not created at all.
 
 ### Simulator
 
@@ -162,7 +162,7 @@ The committed fixture (bot `tumble-v2`) currently ends at 219.2083 s (26,305 ste
 ## Project layout
 
 ```text
-shake_it/
+fruit_jumble/
   index.html                 generated, committed, playable by itself
   src/
     index.template.html      HTML shell; build markers for CSS + JS
@@ -173,7 +173,7 @@ shake_it/
     js/fx.js                 cosmetic particles, scale pops, rings, popups, shake (outside the engine)
     js/audio.js              zero-asset Web Audio blips
     js/render.js             canvas renderer: crate, fruit art, danger line, previews
-    js/debug.js              on-demand debug inspector panel + window.__shakeIt wiring
+    js/debug.js              on-demand debug inspector panel + window.__fruitJumble wiring
     js/main.js               app loop, tilt input (sensor/drag/keys), HUD/DOM, dialogs, feedback, persistence, debug API
   tools/
     build.mjs                source -> single index.html, with --check and validation
@@ -203,7 +203,7 @@ shake_it/
 - **Phone-first tilt with fallbacks.** Orientation sensors get permission on the Play/Resume gesture and calibrate a neutral hold from the first reading; demo/testing environments without sensors fall back to drag and keyboard without errors. The bottom margin stays neutral so a thumb can rest there.
 - **Batches keep pressure on — but you can skip the wait.** Every batch is drawn when scheduled, thrown in over a short ~0.085 s cadence (10/11 fixed steps), and followed by a visible countdown; the Next batch card (or Space) dumps it early once nothing is still landing. Incoming fruit touching or merging overhead stays exempt so the rot warning only fires for a real pile above the line.
 - **Boss waves shake up the pile.** Every fifth batch spawns 2/4/6… fuse fruit around a safe ring far apart; pairs annihilate on contact for points and a clear bonus within 20 seconds, pausing normal batches until cleared. Missing the timer ends the run with its own “Boss wave failed!” result.
-- **Explicit build order, no bundler.** Browser-safe modules are IIFEs on `globalThis.ShakeIt`, imported directly by Node tests and concatenated by `tools/build.mjs`.
+- **Explicit build order, no bundler.** Browser-safe modules are IIFEs on `globalThis.FruitJumble`, imported directly by Node tests and concatenated by `tools/build.mjs`.
 - **Accessible, legible dialogs.** Overlay cards are real dialogs with the HUD and canvas marked `inert` behind them, focus trapped inside the open card, and a screen-reader summary for game over. The menu card holds the Rot line legend, Resume, Start over and the Sound toggle; start and game-over cards each include a compact Sound toggle. Pointer and keyboard modality are tracked separately so the playfield focus frame appears only for keyboard players. The static scene and fruit sprites are cached offscreen for smoother large piles.
 - **No external anything.** No fonts, images, CDNs, analytics, network APIs or runtime packages. The favicon is an inline SVG data URI, and build validators reject relative/external subresources and network APIs in source.
 

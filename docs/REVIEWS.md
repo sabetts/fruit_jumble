@@ -2,7 +2,7 @@
 
 Subagent reviews are part of the workflow (see `AGENTS.md` § Review loop). Reviewers are read-only: they report ranked findings with file references and do not edit files. This log records each round, what was fixed, and what remains.
 
-## Round 1 — initial Shake It build
+## Round 1 — initial Fruit Jumble build
 
 Three independent read-only reviewers checked the initial playable build (`fe74165`): rules/physics/game feel, mobile UX/accessibility/visual, and build/tooling/tests/docs. **0 blockers, 7 majors** (one overlapping input bug counted by two reviewers), plus 26 minor/nit items. All blockers and majors and every cheap minor were fixed; the initial fixes were committed and reviewers re-briefed for Round 2.
 

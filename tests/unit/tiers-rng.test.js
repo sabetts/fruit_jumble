@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import '../../src/js/tiers.js';
 import '../../src/js/rng.js';
 
-const { tiers, rng } = globalThis.ShakeIt;
+const { tiers, rng } = globalThis.FruitJumble;
 
 test('tier ladder is ordered, sized for the crate and starts with five dealable fruit', () => {
   assert.equal(tiers.LIST.length, 13);
@@ -52,12 +52,12 @@ test('tier ladder is ordered, sized for the crate and starts with five dealable 
 });
 
 test('mulberry32 sequence is pinned for replay stability', () => {
-  const state = { rngState: rng.hashSeed('shake-it') };
-  assert.equal(state.rngState, 202798506);
+  const state = { rngState: rng.hashSeed('fruit-jumble') };
+  assert.equal(state.rngState, 3520531362);
   assert.deepEqual([rng.next(state), rng.next(state), rng.next(state)], [
-    0.056804442312568426,
-    0.6322399594355375,
-    0.4706575886812061
+    0.19510081014595926,
+    0.3562053523492068,
+    0.8924193410202861
   ]);
 });
 
@@ -67,7 +67,7 @@ test('hashSeed is deterministic and separates nearby seeds', () => {
   assert.equal(rng.hashSeed(42), 42);
   assert.equal(rng.hashSeed(0), 1);
   assert.notEqual(rng.hashSeed('42'), 42);
-  for (const seed of ['', 'a', 'shake-it', 'shake-it-alt', '🍒', 0, 1, 2 ** 32 - 1, -5]) {
+  for (const seed of ['', 'a', 'fruit-jumble', 'fruit-jumble-alt', '🍒', 0, 1, 2 ** 32 - 1, -5]) {
     const value = rng.hashSeed(seed);
     assert.ok(Number.isInteger(value) && value >= 1 && value <= 0xffffffff, `hash for ${String(seed)}`);
   }

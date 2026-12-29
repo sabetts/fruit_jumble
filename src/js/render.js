@@ -1,10 +1,10 @@
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
-  const tiers = SI.tiers;
-  const WORLD = SI.engine.WORLD;
-  const CONFIG = SI.engine.CONFIG;
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
+  const tiers = FJ.tiers;
+  const WORLD = FJ.engine.WORLD;
+  const CONFIG = FJ.engine.CONFIG;
   const TAU = Math.PI * 2;
   const FONT = '"Arial Rounded MT Bold", "Trebuchet MS", "DejaVu Sans", system-ui, sans-serif';
   const INK = '#2b1b2e';
@@ -982,11 +982,11 @@
         ctx.lineTo(sx, FLOOR + 25);
         ctx.stroke();
       }
-      ctx.font = `900 13px ${FONT}`;
+      ctx.font = `900 12px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(43,27,46,0.38)';
-      ctx.fillText('S H A K E   I T', (L + R) / 2, FLOOR + 17);
+      ctx.fillText('F R U I T   J U M B L E', (L + R) / 2, FLOOR + 17);
 
       // The rot line is hidden during normal play; it only appears during the danger warning.
     }
@@ -1246,5 +1246,5 @@
     return Object.freeze({ resize, render, drawPreview, drawLadder, clientToWorldX, drawFruit, getView: () => view });
   }
 
-  SI.render = Object.freeze({ createRenderer, drawFruit, DANGER_VISIBLE_AFTER, WORLD_BOTTOM_MARGIN });
+  FJ.render = Object.freeze({ createRenderer, drawFruit, DANGER_VISIBLE_AFTER, WORLD_BOTTOM_MARGIN });
 })(globalThis);

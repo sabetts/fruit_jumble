@@ -70,7 +70,7 @@ function expectSameHeaderRow(header) {
 async function playfieldLayout(page) {
   return page.evaluate(() => {
     const box = document.getElementById('game').getBoundingClientRect();
-    const { render, engine } = window.ShakeIt;
+    const { render, engine } = window.FruitJumble;
     const { W, H } = engine.WORLD;
     const margin = render.WORLD_BOTTOM_MARGIN;
     const availH = box.height - margin;
@@ -97,7 +97,7 @@ test('fruit art matches its collision silhouette', async ({ page }) => {
   const errors = watchErrors(page);
   await openGame(page, '?seed=visual');
   const result = await page.evaluate(() => {
-    const { tiers, render, engine } = window.ShakeIt;
+    const { tiers, render, engine } = window.FruitJumble;
     const extents = [];
     const coverage = [];
     for (let i = 0; i < tiers.LIST.length; i++) {
@@ -211,7 +211,7 @@ test('the rot line is hidden during normal play and appears only during danger',
     const count = await page.evaluate(() => {
       const c = document.getElementById('game');
       const rect = c.getBoundingClientRect();
-      const { render, engine } = window.ShakeIt;
+      const { render, engine } = window.FruitJumble;
       const { W, H, RIM_Y, LEFT, RIGHT } = engine.WORLD;
       const availH = rect.height - render.WORLD_BOTTOM_MARGIN;
       const scale = Math.min(rect.width / W, availH / H);
@@ -236,13 +236,13 @@ test('the rot line is hidden during normal play and appears only during danger',
   };
   expect(await redPixels(), 'no permanent red line across the crate in normal play').toBe(0);
   await page.evaluate(() => {
-    const si = window.__shakeIt;
+    const si = window.__fruitJumble;
     si.dangerDemo();
     si.freeze(true);
   });
   await waitFrames(page, 2);
   expect(await redPixels(), 'the red danger line appears during the warning').toBeGreaterThan(20);
-  await page.evaluate(() => window.__shakeIt.setOverfill(0));
+  await page.evaluate(() => window.__fruitJumble.setOverfill(0));
   await waitFrames(page, 2);
   expect(await redPixels(), 'line disappears when the danger timer clears').toBe(0);
   expect(errors).toEqual([]);
@@ -351,7 +351,7 @@ test.describe('390x844 phone screenshots', () => {
 
     await page.getByTestId('resume').click();
     await expect(page.locator('#overlay')).toBeHidden();
-    await page.evaluate(() => window.__shakeIt.forceGameOver());
+    await page.evaluate(() => window.__fruitJumble.forceGameOver());
     await expect(page.locator('#card-over')).toBeVisible();
     await expect(page.locator('#new-best')).toBeVisible();
     await expect(page.getByTestId('over-score')).toHaveText(String(snap.score));
@@ -372,7 +372,7 @@ test.describe('390x844 phone screenshots', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(true);
       si.setTilt(0, 0);
       si.clearSpawns();
@@ -412,7 +412,7 @@ test.describe('390x844 phone screenshots', () => {
     // Freeze after the demo so the screenshot/assertions cannot race the real 2.5 s timer;
     // the real timer is resumed below and separately covered by the gameplay spec.
     await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.freeze(false);
       si.dangerDemo();
       si.freeze(true);
@@ -426,7 +426,7 @@ test.describe('390x844 phone screenshots', () => {
     expect(snap.overfillTimer).toBeGreaterThan(0.2);
     expect(snap.overfillRemaining).toBeGreaterThan(2.2);
     await page.screenshot({ path: shot('phone-danger.png'), animations: 'disabled' });
-    await page.evaluate(() => window.__shakeIt.freeze(false));
+    await page.evaluate(() => window.__fruitJumble.freeze(false));
     await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over', { timeout: 6000 });
     expect(blockedRequests(page)).toEqual([]);
     expect(errors).toEqual([]);
@@ -540,7 +540,7 @@ test.describe('320x568 small phone layout', () => {
     const hintClear = await page.evaluate(() => {
       const hint = document.getElementById('hint').getBoundingClientRect();
       const c = document.getElementById('game').getBoundingClientRect();
-      const { render, engine } = window.ShakeIt;
+      const { render, engine } = window.FruitJumble;
       const { W, H } = engine.WORLD;
       const availH = c.height - render.WORLD_BOTTOM_MARGIN;
       const scale = Math.min(c.width / W, availH / H);
@@ -576,7 +576,7 @@ test.describe('320x568 small phone layout', () => {
     await expect(page.locator('#overlay')).toBeHidden();
 
     await page.evaluate(() => {
-      const si = window.__shakeIt;
+      const si = window.__fruitJumble;
       si.dangerDemo();
       si.freeze(true);
     });

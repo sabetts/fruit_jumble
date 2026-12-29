@@ -1,7 +1,7 @@
 /**
- * Compile Shake It's source into a single self-contained index.html.
+ * Compile Fruit Jumble's source into a single self-contained index.html.
  *
- * Sources are plain browser-safe scripts registered on globalThis.ShakeIt, so the build
+ * Sources are plain browser-safe scripts registered on globalThis.FruitJumble, so the build
  * is deliberately boring: read the template, inline the CSS, concatenate the scripts in
  * the explicit order below, and validate that nothing external or unresolved remains.
  *
@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 const OUT = path.join(ROOT, 'index.html');
 
-/** Explicit load order. Every file is an IIFE that attaches to globalThis.ShakeIt. */
+/** Explicit load order. Every file is an IIFE that attaches to globalThis.FruitJumble. */
 export const JS_ORDER = [
   'tiers.js',
   'rng.js',

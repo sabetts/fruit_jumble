@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14251f">
-  <meta name="description" content="Shake It — tip your phone to tumble a big batch of fruit together, merge it before the next batch lands, and see how long you can last.">
-  <title>Shake It</title>
+  <meta name="description" content="Fruit Jumble — tip your phone to tumble a big batch of fruit together, merge it before the next batch lands, and see how long you can last.">
+  <title>Fruit Jumble</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='36' r='24' fill='%23e0453f'/%3E%3Cpath d='M32 13c2-8 10-9 14-7-2 5-7 8-14 7Z' fill='%2378b843'/%3E%3Ccircle cx='24' cy='30' r='4' fill='%23ffb3a6' opacity='.65'/%3E%3C/svg%3E">
   <style>
 :root {
@@ -651,10 +651,11 @@ button {
   margin: 0;
   color: var(--ink);
   font-family: var(--display);
-  font-size: clamp(2.55rem, 12.5vw, 3.35rem);
+  font-size: clamp(1.9rem, 10.2vw, 3.1rem);
   font-weight: 900;
   line-height: 0.96;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
   text-shadow:
     0 3px 0 #ffd484,
     0 6px 0 rgba(43, 27, 46, 0.14);
@@ -1140,7 +1141,7 @@ button {
   }
 
   .logo {
-    font-size: 2.2rem;
+    font-size: 1.92rem;
   }
 
   .lede {
@@ -1221,7 +1222,7 @@ button {
     </header>
 
     <main id="stage">
-      <canvas id="game" tabindex="0" aria-label="Shake It playfield. Tip your phone to tumble the fruit, or drag and use arrow keys to tilt. Matching fruit merge when they touch. P opens the menu." data-testid="game"></canvas>
+      <canvas id="game" tabindex="0" aria-label="Fruit Jumble playfield. Tip your phone to tumble the fruit, or drag and use arrow keys to tilt. Matching fruit merge when they touch. P opens the menu." data-testid="game"></canvas>
 
       <div id="pills" class="pills">
         <div id="boss" class="boss-pill" aria-hidden="true" hidden>
@@ -1255,7 +1256,7 @@ button {
             </svg>
           </button>
           <p class="eyebrow start-eyebrow">A tumble-and-merge game</p>
-          <h1 id="start-title" class="logo">Shake <span>It</span></h1>
+          <h1 id="start-title" class="logo">Fruit <span>Jumble</span></h1>
           <p class="lede">A big batch of fruit drops in. Tilt the crate &mdash; tip your phone or drag &mdash; to tumble matching fruit together. Two of a kind <strong>pop</strong> into the next fruit. Keep the pile below the rot line or the bin fills up!</p>
           <canvas id="ladder-canvas" class="ladder" width="600" height="104" role="img" aria-label="Fruit progression from cherry to dragon fruit: cherry, strawberry, grape, lime, lemon, banana, peach, orange, apple, pear, pineapple, watermelon, dragon fruit"></canvas>
           <button id="btn-play" class="btn btn-primary" type="button" data-testid="play">Play</button>
@@ -1354,7 +1355,7 @@ button {
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
 
   /**
    * Static fruit ladder, smallest to largest.
@@ -1468,7 +1469,7 @@ button {
 
   const MERGE_POINTS = Object.freeze(LIST.map((_, tier) => (tier === 0 ? 0 : (tier * (tier + 1)) / 2)));
 
-  SI.tiers = Object.freeze({
+  FJ.tiers = Object.freeze({
     LIST,
     SHAPES,
     COUNT: LIST.length,
@@ -1489,7 +1490,7 @@ button {
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
 
   /**
    * Explicit-state mulberry32 PRNG. No hidden state, no Math.random.
@@ -1500,7 +1501,7 @@ button {
     if (typeof seed === 'number' && Number.isFinite(seed)) {
       return (Math.floor(seed) >>> 0) || 1;
     }
-    const text = String(seed == null ? 'shake-it' : seed);
+    const text = String(seed == null ? 'fruit-jumble' : seed);
     let h = 2166136261 >>> 0;
     for (let i = 0; i < text.length; i++) {
       h ^= text.charCodeAt(i);
@@ -1538,19 +1539,19 @@ button {
     return weights.length - 1;
   }
 
-  SI.rng = Object.freeze({ hashSeed, next, int, pickWeighted });
+  FJ.rng = Object.freeze({ hashSeed, next, int, pickWeighted });
 })(globalThis);
 
 /* ---------- engine.js ---------- */
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
-  const tiers = SI.tiers;
-  const rng = SI.rng;
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
+  const tiers = FJ.tiers;
+  const rng = FJ.rng;
 
   /**
-   * Shake It's deterministic 2D physics + merge + batch rules.
+   * Fruit Jumble's deterministic 2D physics + merge + batch rules.
    * Everything here is plain data and fixed-timestep simulation: no DOM, no canvas,
    * no wall clock and no Math.random. The browser loop, tools and tests all share it.
    */
@@ -1874,7 +1875,7 @@ button {
 
   function createGame(seedOrOptions) {
     const options = seedOrOptions && typeof seedOrOptions === 'object' ? seedOrOptions : { seed: seedOrOptions };
-    const seed = options.seed === undefined ? 'shake-it' : options.seed;
+    const seed = options.seed === undefined ? 'fruit-jumble' : options.seed;
     return {
       version: ENGINE_VERSION,
       seed,
@@ -2571,7 +2572,7 @@ button {
     return n;
   }
 
-  SI.engine = Object.freeze({
+  FJ.engine = Object.freeze({
     ENGINE_VERSION,
     CONFIG,
     WORLD,
@@ -2604,8 +2605,8 @@ button {
 (function (global) {
   'use strict';
 
-  const FR = (global.ShakeIt = global.ShakeIt || {});
-  const tiers = FR.tiers;
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
+  const tiers = FJ.tiers;
   const TAU = Math.PI * 2;
   const FONT = '"Arial Rounded MT Bold", "Trebuchet MS", "DejaVu Sans", system-ui, sans-serif';
 
@@ -2806,8 +2807,8 @@ button {
       shake = 9;
       for (let i = 0; i < 14; i++) {
         particles.push({
-          x: rand(FR.engine.WORLD.LEFT, FR.engine.WORLD.RIGHT),
-          y: FR.engine.WORLD.RIM_Y,
+          x: rand(FJ.engine.WORLD.LEFT, FJ.engine.WORLD.RIGHT),
+          y: FJ.engine.WORLD.RIM_Y,
           vx: rand(-70, 70),
           vy: rand(-220, -80),
           r: rand(2, 4.6),
@@ -2983,14 +2984,14 @@ button {
     };
   }
 
-  FR.fx = Object.freeze({ createFx });
+  FJ.fx = Object.freeze({ createFx });
 })(globalThis);
 
 /* ---------- audio.js ---------- */
 (function (global) {
   'use strict';
 
-  const FR = (global.ShakeIt = global.ShakeIt || {});
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
 
   /**
    * Zero-asset synth blips. AudioContext is created lazily and only after a user
@@ -3128,17 +3129,17 @@ button {
     };
   }
 
-  FR.audio = Object.freeze({ createAudio });
+  FJ.audio = Object.freeze({ createAudio });
 })(globalThis);
 
 /* ---------- render.js ---------- */
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
-  const tiers = SI.tiers;
-  const WORLD = SI.engine.WORLD;
-  const CONFIG = SI.engine.CONFIG;
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
+  const tiers = FJ.tiers;
+  const WORLD = FJ.engine.WORLD;
+  const CONFIG = FJ.engine.CONFIG;
   const TAU = Math.PI * 2;
   const FONT = '"Arial Rounded MT Bold", "Trebuchet MS", "DejaVu Sans", system-ui, sans-serif';
   const INK = '#2b1b2e';
@@ -4116,11 +4117,11 @@ button {
         ctx.lineTo(sx, FLOOR + 25);
         ctx.stroke();
       }
-      ctx.font = `900 13px ${FONT}`;
+      ctx.font = `900 12px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(43,27,46,0.38)';
-      ctx.fillText('S H A K E   I T', (L + R) / 2, FLOOR + 17);
+      ctx.fillText('F R U I T   J U M B L E', (L + R) / 2, FLOOR + 17);
 
       // The rot line is hidden during normal play; it only appears during the danger warning.
     }
@@ -4380,17 +4381,17 @@ button {
     return Object.freeze({ resize, render, drawPreview, drawLadder, clientToWorldX, drawFruit, getView: () => view });
   }
 
-  SI.render = Object.freeze({ createRenderer, drawFruit, DANGER_VISIBLE_AFTER, WORLD_BOTTOM_MARGIN });
+  FJ.render = Object.freeze({ createRenderer, drawFruit, DANGER_VISIBLE_AFTER, WORLD_BOTTOM_MARGIN });
 })(globalThis);
 
 /* ---------- debug.js ---------- */
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
 
   /**
-   * Debug-only panel + window.__shakeIt hook. main.js calls init() only when the URL
+   * Debug-only panel + window.__fruitJumble hook. main.js calls init() only when the URL
    * contains ?debug=1, so normal play ships with no debug globals or controls.
    */
   function init(api) {
@@ -4475,7 +4476,7 @@ button {
       tiers: api.tiers,
       version: api.version
     });
-    global.__shakeIt = hook;
+    global.__fruitJumble = hook;
 
     return {
       hook,
@@ -4486,24 +4487,24 @@ button {
     };
   }
 
-  SI.debug = Object.freeze({ init });
+  FJ.debug = Object.freeze({ init });
 })(globalThis);
 
 /* ---------- main.js ---------- */
 (function (global) {
   'use strict';
 
-  const SI = (global.ShakeIt = global.ShakeIt || {});
-  const engine = SI.engine;
-  const tiers = SI.tiers;
+  const FJ = (global.FruitJumble = global.FruitJumble || {});
+  const engine = FJ.engine;
+  const tiers = FJ.tiers;
   const { WORLD, CONFIG } = engine;
 
-  const BEST_KEY = 'shakeit.best.v1';
-  const MUTE_KEY = 'shakeit.muted.v1';
+  const BEST_KEY = 'fruitjumble.best.v1';
+  const MUTE_KEY = 'fruitjumble.muted.v1';
   // The engine timer starts immediately, but the loud "clear the line" warning appears after a beat
   // so a one-frame bob above the rim does not flash the pill and red pulse. One shared constant
   // lives in the renderer (single source of truth for UI danger presentation).
-  const DANGER_PILL_THRESHOLD = SI.render.DANGER_VISIBLE_AFTER;
+  const DANGER_PILL_THRESHOLD = FJ.render.DANGER_VISIBLE_AFTER;
   // Dragging this many CSS pixels from the press point reaches full tilt.
   const DRAG_RANGE_PX = 66;
   // Device tilt in degrees from the neutral hold to reach full tilt.
@@ -4592,9 +4593,9 @@ button {
       live: $('live')
     };
 
-    const renderer = SI.render.createRenderer({ canvas: el.canvas });
-    const fx = SI.fx.createFx({ reducedMotion: !!(reduceQuery && reduceQuery.matches) });
-    const audio = SI.audio.createAudio();
+    const renderer = FJ.render.createRenderer({ canvas: el.canvas });
+    const fx = FJ.fx.createFx({ reducedMotion: !!(reduceQuery && reduceQuery.matches) });
+    const audio = FJ.audio.createAudio();
 
     let state = null;
     let overlayScreen = 'start';
@@ -5814,7 +5815,7 @@ button {
     }
 
     if (debugMode) {
-      debugHandle = SI.debug.init(debugApi);
+      debugHandle = FJ.debug.init(debugApi);
     }
 
     startNewGame();
