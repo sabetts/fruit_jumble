@@ -112,16 +112,40 @@ test('runtime sanity checks catch a transient mid-run corruption even when the f
   assert.deepEqual(checkStateSanity(run.state), [], 'final state itself is clean again');
 
   const overSpin = structuredClone(run.state);
-  overSpin.bodies = [{ id: 1, tier: 0, x: 240, y: 500, vx: 0, vy: 0, angle: 0, spin: CONFIG.MAX_SPIN + 1, r: 14, mass: 196 }];
+  overSpin.bodies = [{ id: 1, tier: 0, x: 240, y: 500, vx: 0, vy: 0, angle: 0, spin: CONFIG.MAX_SPIN + 1, r: 14, mass: 196, age: 0 }];
   assert.match(checkStateSanity(overSpin)[0], /spin exceeds MAX_SPIN/);
 
   const outside = structuredClone(run.state);
-  outside.bodies = [{ id: 1, tier: 0, x: 240, y: 2, vx: 0, vy: 0, angle: 0, spin: 0, r: 14, mass: 196 }];
+  outside.bodies = [{ id: 1, tier: 0, x: 240, y: 2, vx: 0, vy: 0, angle: 0, spin: 0, r: 14, mass: 196, age: 0 }];
   assert.match(checkStateSanity(outside).join(' '), /crosses ceiling/);
 
   const badTilt = structuredClone(run.state);
   badTilt.tiltX = 1.5;
   assert.match(checkStateSanity(badTilt).join(' '), /tiltX out of range/);
+
+  const overTier = structuredClone(run.state);
+  overTier.maxTier = 0;
+  if (overTier.bodies.length === 0) overTier.bodies = [{ id: 1, tier: 2, x: 240, y: 500, vx: 0, vy: 0, angle: 0, spin: 0, r: 25, mass: 625, age: 0 }];
+  else overTier.bodies[0].tier = Math.max(overTier.bodies[0].tier, 1);
+  assert.match(checkStateSanity(overTier).join(' '), /exceeds maxTier/);
+
+  const badSpawns = structuredClone(run.state);
+  badSpawns.spawnQueue = [{ tier: 0, x: -100, vx: 0, vy: 200, spin: 0 }];
+  assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec x out of bounds/);
+  badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 0, vy: 9999, spin: 0 }];
+  assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec vy out of range/);
+  badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 0, vy: 200, spin: 99 }];
+  assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec spin out of range/);
+
+  const dupIds = structuredClone(run.state);
+  const base = { tier: 0, x: 200, y: 500, vx: 0, vy: 0, angle: 0, spin: 0, r: 14, mass: 196, age: 0 };
+  dupIds.bodies = [{ ...base, id: 1 }, { ...base, id: 1, x: 260 }];
+  for (const b of dupIds.bodies) b.r = 14;
+  assert.match(checkStateSanity(dupIds).join(' '), /duplicate id/);
+
+  const badOverTime = structuredClone(run.state);
+  badOverTime.overTime = -3;
+  assert.match(checkStateSanity(badOverTime).join(' '), /invalid overTime/);
 });
 
 test('verifyFixture rejects hollow, malformed, duplicate and unreachable fixtures', async () => {

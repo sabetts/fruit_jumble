@@ -124,7 +124,7 @@ export function recordBotRun(options) {
   if (opts.onAfterStep !== undefined && typeof opts.onAfterStep !== 'function') {
     throw new Error('onAfterStep must be a function');
   }
-  const bot = createBot(opts.botSeed === undefined ? seed : opts.botSeed);
+  const bot = createBot();
   const state = engine.createGame({ seed });
   engine.start(state);
   const actions = [];
@@ -271,7 +271,7 @@ export function makeFixture(seed, options) {
     throw new Error('maxTime must be a finite number of seconds greater than 0');
   }
   const maxSteps = Math.floor(maxTime / CONFIG.FIXED_DT);
-  const run = recordBotRun({ seed: fixtureSeed, botSeed: opts.botSeed, maxSteps });
+  const run = recordBotRun({ seed: fixtureSeed, maxSteps });
   if (run.state.status !== 'over') {
     throw new Error(`fixture did not finish within ${maxTime}s (status ${run.state.status}); increase --max-time`);
   }
@@ -345,11 +345,25 @@ export function checkStateSanity(state) {
   const problems = [];
   if (!state || typeof state !== 'object') return ['state is missing'];
   if (!Array.isArray(state.bodies)) return ['state.bodies is not an array'];
+  if (!Number.isInteger(state.maxTier) || state.maxTier < 0 || state.maxTier > tiers.MAX_TIER) {
+    problems.push('maxTier out of range');
+  }
+  const seenIds = new Set();
   for (const b of state.bodies) {
-    for (const key of ['x', 'y', 'vx', 'vy', 'angle', 'spin', 'r', 'mass']) {
+    if (!Number.isInteger(b.id) || b.id < 1) problems.push(`body ${b.id} has invalid id`);
+    else if (seenIds.has(b.id)) problems.push(`body ${b.id} has duplicate id`);
+    else seenIds.add(b.id);
+    if (!Number.isInteger(b.tier) || b.tier < 0 || b.tier >= tiers.COUNT) {
+      problems.push(`body ${b.id} has invalid tier`);
+    } else if (Number.isInteger(state.maxTier) && b.tier > state.maxTier) {
+      problems.push(`body ${b.id} tier ${b.tier} exceeds maxTier ${state.maxTier}`);
+    }
+    for (const key of ['x', 'y', 'vx', 'vy', 'angle', 'spin', 'r', 'mass', 'age']) {
       if (!Number.isFinite(b[key])) problems.push(`body ${b.id} has non-finite ${key}`);
     }
+    if (Number.isFinite(b.age) && b.age < 0) problems.push(`body ${b.id} has negative age`);
     if (Math.abs(b.spin) > CONFIG.MAX_SPIN + 1e-6) problems.push(`body ${b.id} spin exceeds MAX_SPIN`);
+    if (!Number.isInteger(b.tier) || b.tier < 0 || b.tier >= tiers.COUNT) continue;
     const ext = engine.bodyExtents(b);
     if (b.x + ext.minX < WORLD.LEFT - 0.05) problems.push(`body ${b.id} crosses left wall`);
     if (b.x + ext.maxX > WORLD.RIGHT + 0.05) problems.push(`body ${b.id} crosses right wall`);
@@ -364,6 +378,22 @@ export function checkStateSanity(state) {
       }
       if (!Number.isInteger(spec.tier) || spec.tier < 0 || spec.tier >= tiers.DROPPABLE_COUNT) {
         problems.push('spawn spec has invalid tier');
+        continue;
+      }
+      const ext = engine.tierExtents(spec.tier, 0);
+      const minX = WORLD.LEFT - ext.minX + CONFIG.SPAWN_SIDE_PAD;
+      const maxX = WORLD.RIGHT - ext.maxX - CONFIG.SPAWN_SIDE_PAD;
+      if (Number.isFinite(spec.x) && (spec.x < minX - 1e-6 || spec.x > maxX + 1e-6)) {
+        problems.push('spawn spec x out of bounds');
+      }
+      if (Number.isFinite(spec.vy) && (spec.vy < CONFIG.SPAWN_VY_MIN - 1e-6 || spec.vy > CONFIG.SPAWN_VY_MAX + 1e-6)) {
+        problems.push('spawn spec vy out of range');
+      }
+      if (Number.isFinite(spec.vx) && Math.abs(spec.vx) > CONFIG.SPAWN_VX_JITTER + 1e-6) {
+        problems.push('spawn spec vx out of range');
+      }
+      if (Number.isFinite(spec.spin) && Math.abs(spec.spin) > CONFIG.SPAWN_SPIN_JITTER + 1e-6) {
+        problems.push('spawn spec spin out of range');
       }
     }
   }
@@ -375,6 +405,9 @@ export function checkStateSanity(state) {
   if (!Number.isFinite(state.score) || !Number.isFinite(state.time)) problems.push('non-finite clock/score');
   if (!Number.isFinite(state.nextBatchTimer)) problems.push('non-finite next batch timer');
   if (!Number.isFinite(state.spawnTimer)) problems.push('non-finite spawn timer');
+  if (state.overTime !== null && state.overTime !== undefined && (!Number.isFinite(state.overTime) || state.overTime < 0)) {
+    problems.push('invalid overTime');
+  }
   if (!Number.isFinite(state.overfillTimer) || state.overfillTimer < 0 || state.overfillTimer > CONFIG.OVERFILL_GRACE + 1e-6) {
     problems.push('overfill timer out of range');
   }

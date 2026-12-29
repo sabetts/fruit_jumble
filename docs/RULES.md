@@ -1,6 +1,6 @@
 # Shake It rules
 
-This is the authoritative rules reference for Shake It. Numeric constants below match `src/js/tiers.js`, `src/js/engine.js` and `src/js/main.js`.
+This is the authoritative rules reference for Shake It. Numeric constants below match `src/js/tiers.js`, `src/js/engine.js`, `src/js/main.js` and `src/js/render.js` (UI presentation constants).
 
 ## Summary
 
@@ -49,7 +49,7 @@ Single-player endless score attack. A big batch of fruit is thrown into a closed
 | `BATCH_BASE_SIZE` | 8 | Fruit thrown in batch 1 |
 | `BATCH_SIZE_STEP_EVERY` | 3 | Batches per +1 fruit |
 | `BATCH_MAX_SIZE` | 14 | Maximum fruit per batch |
-| `SPAWN_STAGGER` | 0.085 s | Delay between fruit spawns within one batch |
+| `SPAWN_STAGGER` | 0.085 s | Average delay between fruit spawns within one batch (10/11 fixed-step cadence) |
 | `SPAWN_VY_MIN` / `SPAWN_VY_MAX` | 120 / 420 units/s | Downward throw speed range |
 | `SPAWN_VX_JITTER` | 140 units/s | Symmetric sideways throw jitter |
 | `SPAWN_SPIN_JITTER` | 5 rad/s | Symmetric initial spin jitter |
@@ -91,10 +91,11 @@ The vector `(gx, gy)` is normalized and multiplied by `GRAVITY`. The mapping is 
 
 Client input mapping:
 
-- **Device orientation (phone):** `deviceorientation` events are enabled after the first Play/Resume user gesture; iOS `DeviceOrientationEvent.requestPermission()` is requested when present and denied/unavailable permission silently falls back to drag/keys. The first valid event after Play (or after Resume / a new game) sets the neutral baseline `(baseGamma, baseBeta)`. Then `tiltX = clamp((gamma - baseGamma) / 28°, -1, 1)` and `tiltY = clamp((beta - baseBeta) / 28°, -1, 1)`. If no valid event arrives for 900 ms, sensor input expires and the target returns to neutral.
-- **Drag (touch/mouse):** press anywhere on the playfield except the bottom 40 CSS px paper margin (plus any extra letterbox band below the fitted world); dragging right/left sets `tiltX = clamp(dx / 66 px, -1, 1)`, dragging up/down sets `tiltY = clamp(dy / 66 px, -1, 1)` (drag up → negative `tiltY` → gravity lifts toward the ceiling). Releasing or `pointercancel` springs the target back to neutral. Only one active pointer owns the tilt; a second pointer and `isPrimary === false` events are ignored.
-- **Keyboard:** `←`/`→` or `A`/`D` roll left/right; `↑`/`↓` or `W`/`S` lift/steepen (`↑` = negative `tiltY`); diagonal key combos are normalized to magnitude 1. Held keys act while pressed; releasing returns to neutral.
-- Main smooths the applied tilt toward the active target at `TILT_SMOOTH_RATE` 16/s (exponential response) and calls `engine.setTilt` each frame before advancing physics. Priority: active drag, then held tilt keys, then live sensor, then a debug-pinned tilt, then neutral.
+- **Device orientation (phone):** `deviceorientation` events are enabled from the Play/Resume user gesture. If the browser exposes `DeviceOrientationEvent.requestPermission()` (iOS), Play waits for that prompt to settle (with a 4 s safety timeout) before starting batch 1 and its countdown; a `granted` result attaches the `deviceorientation` listener, while `denied`/other results leave drag/keys working. The first valid event after Play (or after Resume, Recenter, or a new game) sets the neutral baseline `(baseGamma, baseBeta)`. Then `tiltX = clamp((gamma - baseGamma) / 28°, -1, 1)` and `tiltY = clamp((beta - baseBeta) / 28°, -1, 1)`. If no valid event arrives for 900 ms after the listener is live, sensor input expires and the target returns to neutral. If permission is denied or no valid event arrives within 1.5 s of play starting, the touch hint switches to “Drag to tilt the crate” (drag and keys stay active). If live sensor events arrive later, they take over again. Sensor input clears a debug-pinned tilt.
+- **Recenter:** the Menu card has a **Recenter tilt** button, and `R` recenters during play. Both zero the drag/key/tilt target and engine tilt, clear the neutral sensor baseline, announce “Tilt recentered. Hold your phone comfortably.” via the live region, and let the next sensor reading establish a new hold at the current pose. Resume also re-zeroes the sensor hold.
+- **Drag (touch/mouse):** press anywhere on the playfield except the bottom 40 CSS px paper margin (plus any extra letterbox band below the fitted world); dragging right/left sets `tiltX = clamp(dx / 66 px, -1, 1)`, dragging up/down sets `tiltY = clamp(dy / 66 px, -1, 1)` (drag up → negative `tiltY` → gravity lifts toward the ceiling). Releasing, `pointercancel` or window blur cancels the drag: the target returns to live sensor tilt if one is active, otherwise to neutral. Only one active drag owns the tilt; another pointer pressed during a drag is ignored. A thumb resting in the bottom margin never claims ownership, so a second (non-primary) finger on the playfield can still start tilting.
+- **Keyboard:** `←`/`→` or `A`/`D` roll left/right; `↑`/`↓` or `W`/`S` lift/steepen (`↑` = negative `tiltY`); held key combinations combine and are normalized to magnitude 1 (e.g. Right+Down → `(0.707, 0.707)`). Key ids are lowercased so Shift/Caps changes cannot stick a key. OS auto-repeat keeps held keys active and never cancels another held key or an active drag; pressing a new direction key cancels an active drag. `R` recenters tilt during play.
+- Main smooths the applied tilt toward the active target at `TILT_SMOOTH_RATE` 16/s (exponential response) and calls `engine.setTilt` each frame before advancing physics. Priority: active drag, then held tilt keys, then live sensor, then a debug-pinned tilt, then neutral. Starting a new game, starting play and resuming always zero the engine tilt input first.
 
 ## Batches
 
@@ -107,7 +108,7 @@ Client input mapping:
   4. Set `batchInterval = interval` and `nextBatchTimer = interval`.
   5. Draw `count` spawn specs from the seeded RNG in order: tier (weighted pick among tiers 0–4), `x` uniformly inside the tier's angle-0 silhouette side bounds minus `SPAWN_SIDE_PAD`, `vy` in `[SPAWN_VY_MIN, SPAWN_VY_MAX]`, `vx` in `[-SPAWN_VX_JITTER, SPAWN_VX_JITTER]`, and `spin` in `[-SPAWN_SPIN_JITTER, SPAWN_SPIN_JITTER]`.
   6. Reset `spawnTimer = 0`.
-- **During `step`:** `nextBatchTimer -= dt`; if it reaches `<= 0`, the next batch is scheduled and a `{type:'batch', index, count, interval}` event is emitted. When `spawnQueue` is non-empty and `spawnTimer <= 0`, the first queued spec becomes a body at `y = TOP_Y + SPAWN_TOP_PAD - tierExtent(angle 0).minY` (silhouette top just under the lid) with its drawn velocity/spin, `angle = 0`, `countable = false`, `touched = false`, `age = 0`; a `{type:'spawn', bodyId, tier, x, y, batch}` event is emitted and `spawnTimer` is set to `SPAWN_STAGGER`. Otherwise `spawnTimer -= dt`.
+- **During `step`:** `nextBatchTimer -= dt`; if it reaches `<= 0`, the next batch is scheduled and a `{type:'batch', index, count, interval}` event is emitted. When `spawnQueue` is non-empty, `spawnTimer -= dt` first; if it is now `<= 0`, the first queued spec becomes a body at `y = TOP_Y + SPAWN_TOP_PAD - tierExtent(angle 0).minY` (silhouette top just under the lid) with its drawn velocity/spin, `angle = 0`, `countable = false`, `touched = false`, `age = 0`; a `{type:'spawn', bodyId, tier, x, y, batch}` event is emitted and `spawnTimer += SPAWN_STAGGER` (carrying the remainder, so gaps alternate 10 and 11 fixed steps and average 0.085 s). Spawning updates `state.maxTier` if the spawned tier is the highest seen.
 - Countdowns and spawns only advance while `status === 'playing'`. Pausing freezes the countdown, queued spawns, physics and timers. `start()` does not emit a `batch` event for batch 1; later batches do.
 
 ## Physics
@@ -144,7 +145,7 @@ Collision circles rotate with `angle`, which advances from `spin` and is wrapped
 - `paused` — simulation and effects freeze; the Menu dialog is shown. Resuming clears any leftover frame accumulator and re-zeroes the sensor hold.
 - `over` — simulation stops; the board remains visible behind the results card; `step`/`run` ignore calls and `forceNextBatch` returns null.
 
-`createGame` begins in `ready`; `start()` transitions to `playing`. `pause()` and `resume()` only act on their matching states and reset nothing except accumulator handling on resume. A fresh run always creates a brand-new state.
+`createGame` begins in `ready`; `start()` transitions to `playing`. `pause()` and `resume()` only act on their matching states and reset nothing except accumulator handling on resume. A fresh run always creates a brand-new state. `run(state, seconds)` only resets the accumulator when the state is `playing`; paused/ready/over states are left byte-identical.
 
 ## Merging
 
@@ -155,15 +156,15 @@ For each pair `(A, B)` in order:
 1. Skip if either body was already consumed this step.
 2. Skip unless `A.tier === B.tier` and `tier < 12`.
 3. Spawn one new body of `tier + 1` at the midpoint of A and B, clamped inside all four crate boundaries using the new tier's rotated collision extents.
-4. New velocity is the mass-weighted average of A and B, with a pop subtracted from `vy` (upward on screen): `MERGE_POP * (0.75 + newRadius / 180)`, roughly 190–331 u/s depending on tier. New angle is the wrapped circular mean `atan2(sin a + sin b, cos a + cos b)` (opposite angles fall back to `a + π/2`); spin is 40% of the combined spin, clamped to `±MAX_SPIN`.
+4. New velocity is the mass-weighted average of A and B, with a pop subtracted from `vy` (upward on screen): `MERGE_POP * (0.75 + newRadius / 180)`, roughly 190–331 u/s depending on tier. New angle is the wrapped circular mean `atan2(sin a + sin b, cos a + cos b)` (opposite angles fall back to `a + π/2`); spin is 40% of the combined spin, clamped to `±MAX_SPIN`; `age = max(A.age, B.age)` so an incoming merge does not restart the 1 s fallback window.
 5. **Merge shockwave:** pre-step surviving bodies within `newReach + otherReach + MERGE_BLAST_REACH + 0.85 * newReach` of the merge center get an outward velocity impulse along the center-to-body direction, scaled by `MERGE_BLAST_IMPULSE * (0.55 + 0.065 * min(newTier, 10)) * (1 - dist / reach)`, where reaches use silhouette bounding radius. A and B are consumed before this pass; bodies are visited in id order; same-step newborn fruit is never hit by a same-step shockwave.
 6. Mark A and B consumed. Later pairs referencing them are skipped.
 7. Add `pointsFor(tier + 1)` to score, increment merge count, update largest tier.
-8. **Countability of the newborn:** `countable = A.countable || B.countable`. Merging two countable fruit counts immediately; merging two incoming fruit overhead keeps the newborn incoming until it enters the crate, touches a countable fruit, or hits the 1 s fallback.
+8. **Countability of the newborn:** `countable = A.countable || B.countable`. Merging two countable fruit counts immediately; merging two incoming fruit overhead keeps the newborn incoming (with the older parent age) until it enters the crate, touches a countable fruit, or hits the 1 s fallback.
 
 Consequences:
 
-- **One pair per fruit per step.** Three equal fruit touching in a row merge one pair; the fourth remains. A merged fruit never merges again in the same fixed step; cascades happen on following steps.
+- **One pair per fruit per step.** Three equal fruit touching in a row merge one pair; the third remains. A merged fruit never merges again in the same fixed step; cascades happen on following steps.
 - **Dragon fruits do not merge.** They still act as normal colliding bodies. Watermelons do merge into Dragon fruit.
 - **Only actual contact counts.** Equal fruit separated by empty space never merge until they touch.
 - The merge event emitted to the UI contains: `type: 'merge'`, `x`, `y`, `tier` (new tier), `fromTier`, `gained`, `score`, `bodyId`, and `mergedIds: [idA, idB]`. The UI plays a brief scale pop on the new fruit plus particles, ring and screen shake; under reduced motion, particles, shake and the scale pop are suppressed while rings and score popups remain.
@@ -208,20 +209,22 @@ Notes and edge cases:
 
 | Action | Touch / mouse | Keyboard |
 |---|---|---|
-| Tilt | Tip the phone (device orientation; neutral hold calibrated on Play/Resume) or press and drag on the playfield (66 px = full tilt; release = neutral) | `←`/`→` or `A`/`D` roll; `↑`/`↓` or `W`/`S` lift/steepen |
+| Tilt | Tip the phone (device orientation; neutral hold calibrated on Play/Resume/Recenter) or press and drag on the playfield (66 px = full tilt; release returns to live sensor tilt or neutral) | `←`/`→` or `A`/`D` roll; `↑`/`↓` or `W`/`S` lift/steepen (combinations normalized) |
+| Recenter tilt | Menu card → **Recenter tilt** button | `R` during play |
 | Pause / menu / resume | Menu button in the HUD stats row opens the menu and pauses; Resume in the menu resumes | `P` or `Escape` opens the menu; `Escape` or `P` resumes from it |
 | Mute | Sound toggle inside the menu, start card, or game-over card | `M` anywhere (also announced via the live region) |
-| Move through dialogs | Tap | `Tab` / `Shift+Tab` cycles the current card's buttons (Start: Play ↔ Sound; Menu: Resume → Start over → Sound; Over: Play again ↔ Sound) |
+| Move through dialogs | Tap | `Tab` / `Shift+Tab` cycles the current card's buttons (Start: Play ↔ Sound; Menu: Resume → Start over → Recenter tilt → Sound; Over: Play again ↔ Sound) |
 | Start over | In the menu, tap twice (first tap arms/re-labels, second confirms within 3 s) | Focus Start over and press `Enter`/`Space` twice |
 | Debug panel (only `?debug=1`) | Panel buttons | `` ` `` toggles the panel; panel is created by `debug.js` only in debug mode |
 
-- The header has no brand row: the compact HUD holds only Score, Best, Next batch (countdown + batch-number badge) and Menu on one row. The menu card shows a **Rot line** legend diagram plus Resume, Start over and the Sound toggle; the start and game-over cards each carry a compact corner Sound toggle.
+- The header has no brand row: the compact HUD holds only Score, Best, Next batch (countdown + a `#N` batch badge; `—` / `#–` while ready, frozen countdown while paused, `0.0s` when over) and Menu on one row. The next-batch card is a labelled `role="group"`. The menu card shows a **Rot line** legend diagram plus Resume, Start over, Recenter tilt and the Sound toggle; the start and game-over cards each carry a compact corner Sound toggle. The results line reads `1 batch` / `N batches`.
 - Pointer presses in the bottom paper margin beyond the fitted world (at least 40 CSS px plus letterboxing) never start a drag, so a thumb can rest there. Active drags that move into the margin keep tilting and release normally. `pointercancel` and window blur cancel an active drag.
 - Buttons have at least 44×44 CSS px touch targets (menu button and corner Sound buttons draw 36 px chrome with a 44 px expanded hit area; menu and primary buttons are 48–52 px tall) and visible focus styles. Primary CTA text uses the dark red gradient with `#fffaf0` text; accent, note and emphasis colors meet AA contrast.
-- Primary buttons, overlays and focus order are real DOM elements; the playfield is a focusable canvas with an accessible label. While an overlay is open, the HUD and canvas are `inert`, the dialog has `aria-modal="true"`, and the game-over card exposes an `aria-describedby` score/best/batches/time/biggest-fruit summary plus a polite live announcement. Each card owns its buttons.
+- Primary buttons, overlays and focus order are real DOM elements; the playfield is a focusable canvas with an accessible label. While an overlay is open, the HUD and canvas are `inert`, the dialog has `aria-modal="true"`, and the game-over card exposes an `aria-describedby` score/best/batches/time/biggest-fruit summary plus a polite live announcement. Each card owns its buttons. Visible button/canvas focus rings are gated behind keyboard modality (`.kbd`) so touch first paint and pointer play do not show an off-brand focus ring; the first keyboard event reveals it. Merges in the same step are coalesced into one polite live message, and danger onset is announced through a dedicated always-present assertive `role="alert"` region (“Clear the line! Fruit is above the rot line.”) rather than relying on unhiding the visual pill.
 - Keyboard auto-repeat only re-asserts held tilt keys; it is ignored for pause/mute/other actions and dialog traversal (`Tab` while a dialog is open always runs the trap).
 - The shared Sound controls use a constant `aria-label="Mute sound"` with `aria-pressed` true when muted, swap their on/off icons, announce Sound on/off via the polite live region, and the menu control updates its visible “Sound on”/“Sound off” label. Toggling Sound keeps focus on the button; Resume closes the menu and returns focus to the canvas.
 - Canvas drawing respects `prefers-reduced-motion` for shake/particle suppression, danger washes and animated danger dashes; all timers and numbers remain readable.
+- The hint reads “Tip your phone to tumble · drag also tilts” when motion is available/awaiting and switches to “Drag to tilt the crate” when permission is denied or no sensor events arrive; on desktop pointer-fine devices it shows “Drag or arrow keys to tilt”. It shows while playing, not in danger and before 6 s, and is dismissed by any tilt input (drag, keys or meaningful sensor tilt) or opening a dialog.
 - The viewport permits pinch zoom; the canvas uses `touch-action: none` so game gestures do not scroll/zoom the page. `#app` reserves bottom/left/right safe-area insets, and the fixed header reserves the top inset. The page hides overflow and fits 320×568 through desktop widths without horizontal scrolling.
 - The static paper/crate scene and per-tier fruit art are cached in offscreen canvases keyed by dimensions/scale, so large piles do not rebuild gradients and paths every frame.
 

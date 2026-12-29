@@ -77,7 +77,10 @@
       danger: $('danger'),
       dangerTime: $('danger-time'),
       dangerFill: $('danger-fill'),
+      alert: $('alert'),
       hint: $('hint'),
+      hintTouch: $('hint-touch'),
+      recenterBtn: $('btn-recenter'),
       ladder: $('ladder-canvas'),
       overScore: $('over-score'),
       overSummary: $('over-summary'),
@@ -117,6 +120,11 @@
     let sensorTiltX = 0;
     let sensorTiltY = 0;
     let sensorLastAt = 0;
+    // idle | pending | awaiting | active | denied | unavailable
+    let sensorState = 'idle';
+    let sensorWaitSince = 0;
+    let startingPlay = false;
+    let renderDirty = true;
     // Debug setTilt holds its value until the player touches an input or starts a new game.
     let debugTiltLock = false;
     let debugTiltX = 0;
@@ -139,8 +147,9 @@
       if (el.restartBtn) el.restartBtn.classList.remove('is-armed');
     }
 
-    const lastUi = { score: null, best: null, nextText: null, batch: null, status: null };
+    const lastUi = { score: null, best: null, nextText: null, batch: null, status: null, nextAria: null };
     let lastDangerVisible = null;
+    let lastDangerTransform = null;
     let lastHintVisible = null;
 
     audio.setMuted(muted);
@@ -232,10 +241,11 @@
         lastUi.batch = batch;
       }
       if (el.nextCard) {
-        el.nextCard.setAttribute(
-          'aria-label',
-          ready ? 'Next batch' : `Batch ${batch}, next batch in ${remaining.toFixed(1)} seconds`
-        );
+        const nextAria = ready ? 'Next batch' : `Batch ${batch}, next batch in ${remaining.toFixed(1)} seconds`;
+        if (force || lastUi.nextAria !== nextAria) {
+          el.nextCard.setAttribute('aria-label', nextAria);
+          lastUi.nextAria = nextAria;
+        }
       }
       if (force || lastUi.status !== state.status) {
         syncBodyStatus();
@@ -248,13 +258,31 @@
       if (lastDangerVisible !== show) {
         el.danger.hidden = !show;
         lastDangerVisible = show;
+        if (el.alert) el.alert.textContent = show ? 'Clear the line! Fruit is above the rot line.' : '';
       }
       if (!show) return;
       const remaining = Math.max(0, CONFIG.OVERFILL_GRACE - state.overfillTimer);
       const text = remaining.toFixed(1) + 's';
       if (el.dangerTime.textContent !== text) el.dangerTime.textContent = text;
       const fraction = Math.max(0, Math.min(1, remaining / CONFIG.OVERFILL_GRACE));
-      el.dangerFill.style.transform = `scaleX(${fraction.toFixed(3)})`;
+      const transform = `scaleX(${fraction.toFixed(3)})`;
+      if (lastDangerTransform !== transform) {
+        el.dangerFill.style.transform = transform;
+        lastDangerTransform = transform;
+      }
+    }
+
+    function syncHintCopy() {
+      if (!el.hintTouch) return;
+      const sensorUsable = sensorState === 'pending' || sensorState === 'awaiting' || sensorState === 'active';
+      const copy = sensorUsable ? 'Tip your phone to tumble \u00b7 drag also tilts' : 'Drag to tilt the crate';
+      if (el.hintTouch.textContent !== copy) el.hintTouch.textContent = copy;
+    }
+
+    function setSensorState(next) {
+      if (sensorState === next) return;
+      sensorState = next;
+      syncHintCopy();
     }
 
     function updateHint() {
@@ -290,6 +318,7 @@
 
     function showOverlay(name) {
       overlayScreen = name || null;
+      renderDirty = true;
       resetRestartConfirm();
       // Dialogs are modal: remove the HUD (stats/menu button) and canvas from the
       // accessibility/focus tree while a card is open; the hint is hidden separately while
@@ -318,12 +347,38 @@
       }
     }
 
-    function clearHeldInput() {
+    function cancelDrag() {
+      const pointerId = dragPointerId;
       dragging = false;
       dragPointerId = null;
       dragTiltX = 0;
       dragTiltY = 0;
+      if (pointerId !== null) {
+        try {
+          el.canvas.releasePointerCapture(pointerId);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    function clearHeldInput() {
+      cancelDrag();
       heldKeys.clear();
+    }
+
+    function recenterTilt(announce) {
+      sensorBaseline = null;
+      sensorLive = false;
+      sensorTiltX = 0;
+      sensorTiltY = 0;
+      if (sensorListening) setSensorState('awaiting');
+      currentTiltX = 0;
+      currentTiltY = 0;
+      debugTiltLock = false;
+      if (state) engine.setTilt(state, 0, 0);
+      if (announce && el.live) el.live.textContent = 'Tilt recentered. Hold your phone comfortably.';
+      renderDirty = true;
     }
 
     function resetTiltInput() {
@@ -335,6 +390,7 @@
       sensorTiltX = 0;
       sensorTiltY = 0;
       sensorLastAt = 0;
+      if (state) engine.setTilt(state, 0, 0);
     }
 
     function startNewGame(explicitSeed) {
@@ -351,9 +407,11 @@
       hintDismissed = false;
       fx.clear();
       lastDangerVisible = null;
+      lastDangerTransform = null;
       lastHintVisible = null;
       el.danger.hidden = true;
       lastFrame = 0;
+      renderDirty = true;
 
       showOverlay('start');
       updateHud(true);
@@ -388,19 +446,21 @@
       if (typeof gamma !== 'number' || typeof beta !== 'number' || !Number.isFinite(gamma) || !Number.isFinite(beta)) {
         return;
       }
+      sensorLastAt = performance.now();
+      debugTiltLock = false;
+      setSensorState('active');
       if (!sensorBaseline) {
-        // First event establishes the neutral hold; no tilt until the player actually leans.
+        // First valid event establishes the neutral hold; no tilt until the player actually leans.
         sensorBaseline = { gamma, beta };
         sensorTiltX = 0;
         sensorTiltY = 0;
         sensorLive = true;
-        sensorLastAt = performance.now();
         return;
       }
       sensorTiltX = clamp((gamma - sensorBaseline.gamma) / SENSOR_RANGE_DEG, -1, 1);
       sensorTiltY = clamp((beta - sensorBaseline.beta) / SENSOR_RANGE_DEG, -1, 1);
       sensorLive = true;
-      sensorLastAt = performance.now();
+      if (Math.abs(sensorTiltX) > 0.25 || Math.abs(sensorTiltY) > 0.25) hintDismissed = true;
     }
 
     function enableOrientation() {
@@ -409,44 +469,96 @@
       global.addEventListener('deviceorientation', onDeviceOrientation);
     }
 
+    /**
+     * Request/attach orientation input. Returns a promise when the browser exposes an async
+     * permission request (iOS); otherwise attaches immediately and returns null.
+     */
     function requestOrientationPermission() {
       const DOE = global.DeviceOrientationEvent;
-      if (!DOE) return;
+      if (!DOE) {
+        setSensorState('unavailable');
+        return null;
+      }
+      if (sensorListening) {
+        setSensorState('awaiting');
+        return null;
+      }
       if (typeof DOE.requestPermission === 'function') {
+        setSensorState('pending');
         try {
           const request = DOE.requestPermission();
           if (request && typeof request.then === 'function') {
-            request
+            return request
               .then((result) => {
-                if (result === 'granted') enableOrientation();
+                if (result === 'granted') {
+                  enableOrientation();
+                  sensorWaitSince = performance.now();
+                  setSensorState('awaiting');
+                  return true;
+                }
+                setSensorState('denied');
+                return false;
               })
               .catch(() => {
-                /* denied or unavailable: drag and keyboard still work */
+                setSensorState('denied');
+                return false;
               });
           }
         } catch {
-          /* permission request must not break play */
+          setSensorState('denied');
+          return Promise.resolve(false);
         }
-      } else {
-        enableOrientation();
+        setSensorState('denied');
+        return null;
       }
+      enableOrientation();
+      setSensorState('awaiting');
+      return null;
     }
 
-    function beginPlay() {
+    function finishBeginPlay() {
+      startingPlay = false;
       if (!state || state.status !== 'ready') return;
       engine.start(state);
       clearHeldInput();
       resetTiltInput();
+      if (sensorListening) setSensorState('awaiting');
       hintDismissed = false;
-      requestOrientationPermission();
+      sensorWaitSince = performance.now();
       audio.unlock();
       audio.play('start');
       showOverlay(null);
       lastFrame = 0;
+      renderDirty = true;
       updateHud(true);
       updateHint();
       syncBodyStatus();
       focusElement(el.canvas);
+    }
+
+    function beginPlay() {
+      if (!state || state.status !== 'ready' || startingPlay) return;
+      startingPlay = true;
+      if (!sensorListening) {
+        const pending = requestOrientationPermission();
+        if (pending && typeof pending.then === 'function') {
+          // Wait for the motion prompt to settle so batch 1 does not tick down under the dialog.
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            finishBeginPlay();
+          };
+          const timer = setTimeout(done, 4000);
+          pending.then(done, done);
+          renderDirty = true;
+          return;
+        }
+      } else {
+        setSensorState('awaiting');
+      }
+      finishBeginPlay();
     }
 
     function openMenu() {
@@ -465,11 +577,9 @@
       engine.resume(state);
       clearHeldInput();
       // Re-zero the neutral sensor hold so a changed posture does not yank the pile.
-      sensorBaseline = null;
-      sensorLive = false;
-      sensorTiltX = 0;
-      sensorTiltY = 0;
-      requestOrientationPermission();
+      recenterTilt(false);
+      sensorWaitSince = performance.now();
+      if (!sensorListening) requestOrientationPermission();
       audio.unlock();
       showOverlay(null);
       lastFrame = 0;
@@ -497,15 +607,21 @@
 
     function handleEvents(events) {
       if (!events || events.length === 0) return;
+      const announcements = [];
+      let mergesThisCall = 0;
+      let gainedThisCall = 0;
+      let lastMerge = null;
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (ev.type === 'merge') {
           fx.emitMerge(ev);
           audio.play('merge', { tier: ev.tier, combo: fx.getChain() });
-          el.live.textContent = `Merged into ${tiers.LIST[ev.tier].name}. Plus ${ev.gained}. Score ${ev.score}.`;
+          mergesThisCall++;
+          gainedThisCall += ev.gained;
+          lastMerge = ev;
         } else if (ev.type === 'batch') {
           audio.play('batch');
-          el.live.textContent = `Batch ${ev.index} incoming with ${ev.count} fruit.`;
+          announcements.push(`Batch ${ev.index} incoming with ${ev.count} fruit.`);
         } else if (ev.type === 'gameover') {
           fx.emitGameOver();
           audio.play('gameover');
@@ -513,6 +629,13 @@
           break;
         }
       }
+      // Coalesce same-step cascades into one polite announcement so the live region is not spammed.
+      if (mergesThisCall === 1 && lastMerge) {
+        announcements.push(`Merged into ${tiers.LIST[lastMerge.tier].name}. Plus ${gainedThisCall}. Score ${lastMerge.score}.`);
+      } else if (mergesThisCall > 1 && lastMerge) {
+        announcements.push(`Merged ${mergesThisCall} times. Plus ${gainedThisCall}. Score ${lastMerge.score}.`);
+      }
+      if (announcements.length > 0) el.live.textContent = announcements.join(' ');
     }
 
     // ---------- input ----------
@@ -526,10 +649,9 @@
     function onPointerDown(event) {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       if (!state || state.status !== 'playing' || overlayScreen) return;
-      // One active pointer owns the tilt. A second finger (or a stray palm) must not hijack it.
+      // One active pointer owns the tilt. A thumb resting in the bottom margin never claims it,
+      // so a second finger on the playfield can still start dragging.
       if (dragging) return;
-      if (event.isPrimary === false) return;
-      // A thumb resting in the bottom paper margin is not a tilt gesture.
       if (inBottomMargin(event)) return;
       audio.unlock();
       debugTiltLock = false;
@@ -586,11 +708,16 @@
       }
     }
 
+    function normalizeKey(key) {
+      return typeof key === 'string' && key.length === 1 ? key.toLowerCase() : key;
+    }
+
     function tiltKeyDirection(key) {
-      if (key === 'ArrowLeft' || key === 'a' || key === 'A') return [-1, 0];
-      if (key === 'ArrowRight' || key === 'd' || key === 'D') return [1, 0];
-      if (key === 'ArrowUp' || key === 'w' || key === 'W') return [0, -1];
-      if (key === 'ArrowDown' || key === 's' || key === 'S') return [0, 1];
+      const k = normalizeKey(key);
+      if (k === 'ArrowLeft' || k === 'a') return [-1, 0];
+      if (k === 'ArrowRight' || k === 'd') return [1, 0];
+      if (k === 'ArrowUp' || k === 'w') return [0, -1];
+      if (k === 'ArrowDown' || k === 's') return [0, 1];
       return null;
     }
 
@@ -660,11 +787,17 @@
 
       if (!state) return;
       if (tiltDir) {
-        clearHeldInput();
+        // Starting a new tilt key releases an active drag; OS auto-repeat must not.
+        if (!event.repeat) cancelDrag();
         debugTiltLock = false;
-        heldKeys.add(key);
+        heldKeys.add(normalizeKey(key));
         hintDismissed = true;
         event.preventDefault();
+      } else if (key === 'r' || key === 'R') {
+        if (state.status === 'playing') {
+          recenterTilt(true);
+          event.preventDefault();
+        }
       } else if (key === 'p' || key === 'P' || key === 'Escape') {
         event.preventDefault();
         togglePause();
@@ -672,21 +805,17 @@
     }
 
     function onKeyUp(event) {
-      if (tiltKeyDirection(event.key)) heldKeys.delete(event.key);
+      const key = normalizeKey(event.key);
+      if (tiltKeyDirection(key)) heldKeys.delete(key);
     }
 
     function onWindowBlur() {
-      heldKeys.clear();
-      if (dragging) {
-        dragging = false;
-        dragPointerId = null;
-        dragTiltX = 0;
-        dragTiltY = 0;
-      }
+      clearHeldInput();
     }
 
     function onResize() {
       renderer.resize();
+      renderDirty = true;
       if (!state) return;
       if (overlayScreen === 'start') renderer.drawLadder(el.ladder);
       if (overlayScreen === 'over') renderer.drawPreview(el.overFruit, state.maxTier);
@@ -806,6 +935,7 @@
         if (events.length) handleEvents(events);
         // Debug stepping skips wall-clock time; clear transient FX so popups do not pile up.
         if ((Number(seconds) || 0) >= 0.1) fx.clear();
+        renderDirty = true;
         syncBest();
         updateHud(true);
         updateDanger();
@@ -815,15 +945,18 @@
       nextBatch() {
         if (!state) return null;
         const info = engine.forceNextBatch(state);
+        renderDirty = true;
         updateHud(true);
         return info;
       },
       addFruit(tier, x, y, options) {
         const body = engine.addFruit(state, tier, x, y, options || {});
+        renderDirty = true;
         return { id: body.id, tier: body.tier, x: body.x, y: body.y };
       },
       setOverfill(seconds) {
         state.overfillTimer = Math.max(0, Math.min(CONFIG.OVERFILL_GRACE, Number(seconds) || 0));
+        renderDirty = true;
         updateDanger();
         return state.overfillTimer;
       },
@@ -831,6 +964,7 @@
         state.spawnQueue = [];
         state.spawnTimer = 0;
         state.nextBatchTimer = CONFIG.BATCH_BASE_INTERVAL;
+        renderDirty = true;
         updateHud(true);
         return snapshot();
       },
@@ -855,6 +989,7 @@
         }
         const events = engine.run(state, 0.25);
         if (events.length) handleEvents(events);
+        renderDirty = true;
         updateHud(true);
         updateDanger();
         updateHint();
@@ -863,6 +998,7 @@
       forceGameOver,
       freeze(value) {
         debugFrozen = !!value;
+        renderDirty = true;
         return debugFrozen;
       },
       world: WORLD,
@@ -884,6 +1020,9 @@
 
       if (state.status === 'playing') {
         if (!debugFrozen) {
+          if (sensorState === 'awaiting' && now - sensorWaitSince > 1500) {
+            setSensorState('unavailable');
+          }
           const target = computeInputTarget(now);
           const k = 1 - Math.exp(-Math.min(rawDt, 0.05) * TILT_SMOOTH_RATE);
           currentTiltX += (target.x - currentTiltX) * k;
@@ -895,14 +1034,18 @@
           fx.update(rawDt);
           syncBest();
         }
-      } else if (state.status === 'over') {
+      } else if (state.status === 'over' && !debugFrozen) {
         fx.update(rawDt);
       }
 
       updateHud(false);
       updateDanger();
       updateHint();
-      renderer.render(state, { fx, time: now / 1000, reducedMotion: !!(reduceQuery && reduceQuery.matches) });
+      const shouldRender = state.status === 'playing' || state.status === 'over' || renderDirty;
+      if (shouldRender) {
+        renderer.render(state, { fx, time: now / 1000, reducedMotion: !!(reduceQuery && reduceQuery.matches) });
+        renderDirty = false;
+      }
       if (debugHandle && now - lastDebugUpdate > 140) {
         lastDebugUpdate = now;
         debugHandle.update(debugText());
@@ -911,9 +1054,16 @@
 
     // ---------- wiring ----------
     syncMuteUi();
+    syncHintCopy();
     el.playBtn.addEventListener('click', beginPlay);
     el.resumeBtn.addEventListener('click', resumeGame);
     el.restartBtn.addEventListener('click', onRestartClick);
+    if (el.recenterBtn) {
+      el.recenterBtn.addEventListener('click', () => {
+        audio.unlock();
+        recenterTilt(true);
+      });
+    }
     el.againBtn.addEventListener('click', restartRun);
     el.menuBtn.addEventListener('click', () => {
       openMenu();

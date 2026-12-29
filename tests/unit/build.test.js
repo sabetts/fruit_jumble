@@ -4,7 +4,16 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildHtml, JS_ORDER, validateTemplateHtml, validateCss, validateJsSource, checkModuleManifest } from '../../tools/build.mjs';
+import {
+  buildHtml,
+  JS_ORDER,
+  validateTemplateHtml,
+  validateCss,
+  validateJsSource,
+  validateOutputHtml,
+  extractTemplateTags,
+  checkModuleManifest
+} from '../../tools/build.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -69,7 +78,10 @@ test('build validators reject external and relative subresources', () => {
     '<style>body { background: url(fruit.png); }</style>',
     '<script>fetch("/api")</script>',
     '<meta http-equiv="refresh" content="0;url=https://evil.test">',
-    '<meta http-equiv=refresh content="0">'
+    '<meta http-equiv=refresh content="0">',
+    '<img alt="a > b" src="fruit.png">',
+    '<a title="x > y" href="https://evil.test">x</a>',
+    '<div title="a > b" style="background:url(fruit.png)"></div>'
   ];
   for (const bad of badTemplates) {
     assert.throws(() => validateTemplateHtml('<html><body>' + bad + '</body></html>'), /build:/, bad);
@@ -79,8 +91,18 @@ test('build validators reject external and relative subresources', () => {
   assert.throws(() => validateCss('body { background: url(fruit.png); }'), /CSS must not load external/);
   assert.throws(() => validateCss("body { background: url('https://cdn.example/a.png'); }"), /CSS must not load external/);
   assert.throws(() => validateCss('@import "theme.css";'), /@import/);
+  assert.throws(() => validateCss('body { background: image-set("fruit.png" 1x); }'), /image-set/);
   assert.throws(() => validateCss('body { content: "</style>"; }'), /<\/style>/);
   assert.doesNotThrow(() => validateCss('body { background: url(data:image/png;base64,AAAA); }'));
+
+  // Quoted '>' characters must not let tag attributes escape the scanner.
+  const tags = extractTemplateTags('<img alt="a > b" src="fruit.png"><a href="#ok">ok</a>');
+  assert.equal(tags.length, 2);
+  assert.match(tags[0], /src="fruit\.png"/);
+
+  assert.throws(() => validateOutputHtml('<!-- INLINE_SCRIPTS -->'), /unresolved inline marker/);
+  assert.throws(() => validateOutputHtml('<p>https://cdn.example/x.js</p>'), /external URL/);
+  assert.doesNotThrow(() => validateOutputHtml('<svg xmlns="http://www.w3.org/2000/svg"></svg>'));
 });
 
 test('build validators reject network/loading APIs and external URLs in JS', () => {

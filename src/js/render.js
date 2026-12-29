@@ -991,6 +991,8 @@
       ctx.restore();
     }
 
+    const orderedBodies = [];
+
     function render(state, opts) {
       const options = opts || {};
       if (!canvas) return;
@@ -1018,10 +1020,12 @@
       if (shake.x || shake.y) ctx.translate(shake.x, shake.y);
       drawDangerWash(ctx, state, options);
 
-      // Draw larger fruit behind smaller ones for a tidier pile.
-      const ordered = state.bodies.slice().sort((a, b) => b.r - a.r || a.id - b.id);
-      for (let i = 0; i < ordered.length; i++) {
-        const b = ordered[i];
+      // Draw larger fruit behind smaller ones for a tidier pile (reuse scratch array).
+      orderedBodies.length = 0;
+      for (let i = 0; i < state.bodies.length; i++) orderedBodies.push(state.bodies[i]);
+      orderedBodies.sort((a, b) => b.r - a.r || a.id - b.id);
+      for (let i = 0; i < orderedBodies.length; i++) {
+        const b = orderedBodies[i];
         const pop = fx && fx.getPopScale ? fx.getPopScale(b.id) : 1;
         drawFruitFast(ctx, b.tier, b.x, b.y, b.r, b.angle, view, pop);
       }

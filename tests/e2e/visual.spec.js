@@ -269,6 +269,15 @@ test.describe('390x844 phone screenshots', () => {
     expect(layout.cardBottom).toBeLessThanOrEqual(layout.viewportH);
     expect(layout.overlayScroll).toBeLessThanOrEqual(layout.overlayClient + 1);
     expect(layout.backgroundInert).toBe(true);
+    const startGap = await page.evaluate(() => {
+      const eyebrow = document.querySelector('.start-eyebrow');
+      const range = document.createRange();
+      range.selectNodeContents(eyebrow);
+      const text = range.getBoundingClientRect();
+      const sound = document.getElementById('btn-start-sound').getBoundingClientRect();
+      return sound.left - text.right;
+    });
+    expect(startGap).toBeGreaterThanOrEqual(4);
     await expectTouchTarget(page.getByTestId('play'), 48);
     await expectTouchTarget(page.locator('#btn-start-sound'), 44);
     const header = await headerSpacing(page);
@@ -281,7 +290,7 @@ test.describe('390x844 phone screenshots', () => {
     await expect(page.locator('#hud > *')).toHaveCount(1);
     await expect(page.locator('#hud > .hud-stats')).toHaveCount(1);
     await expect(page.locator('#card-menu #btn-sound')).toHaveCount(1);
-    await expect(page.locator('#card-start')).toContainText('Tip your phone to tumble');
+    await expect(page.locator('#card-start')).toContainText('Tilt the crate');
     const board = await playfieldLayout(page);
     expect(board.bottomGap).toBeGreaterThanOrEqual(39);
     await expectNoHorizontalOverflow(page);
@@ -335,6 +344,7 @@ test.describe('390x844 phone screenshots', () => {
     await page.evaluate(() => Promise.all(Array.from(document.getElementById('card-menu').getAnimations()).map((a) => a.finished.catch(() => {}))));
     await expectTouchTarget(page.getByTestId('resume'), 48);
     await expectTouchTarget(page.getByTestId('restart'), 48);
+    await expectTouchTarget(page.getByTestId('recenter'), 48);
     await expectTouchTarget(page.locator('#btn-sound'), 48);
     await page.screenshot({ path: shot('phone-menu.png'), animations: 'disabled' });
 
@@ -408,6 +418,15 @@ test.describe('320x568 small phone layout', () => {
     expect(layout.cardBottom).toBeLessThanOrEqual(layout.viewportH);
     expect(layout.overlayScroll).toBeLessThanOrEqual(layout.overlayClient + 1);
     expect(layout.playHeight).toBeGreaterThanOrEqual(44);
+    const startGap = await page.evaluate(() => {
+      const eyebrow = document.querySelector('.start-eyebrow');
+      const range = document.createRange();
+      range.selectNodeContents(eyebrow);
+      const text = range.getBoundingClientRect();
+      const sound = document.getElementById('btn-start-sound').getBoundingClientRect();
+      return sound.left - text.right;
+    });
+    expect(startGap).toBeGreaterThanOrEqual(4);
     await expectNoHorizontalOverflow(page);
     const header = await headerSpacing(page);
     expect(header.menu.width).toBeLessThanOrEqual(38);
@@ -424,16 +443,35 @@ test.describe('320x568 small phone layout', () => {
     const nextFit = await page.evaluate(() => {
       const el = document.getElementById('next-name');
       const badge = document.getElementById('batch-num');
+      const score = document.getElementById('score');
+      const labels = Array.from(document.querySelectorAll('.stat-label')).map((node) => ({
+        text: node.textContent,
+        scroll: node.scrollWidth,
+        client: node.clientWidth
+      }));
+      const original = score.textContent;
+      score.textContent = '123456';
+      const sixDigit = { scroll: score.scrollWidth, client: score.clientWidth };
+      score.textContent = original;
       return {
         nameScroll: el.scrollWidth,
         nameClient: el.clientWidth,
         badgeText: badge.textContent,
-        nextText: el.textContent
+        badgeScroll: document.querySelector('.batch-badge').scrollWidth,
+        badgeClient: document.querySelector('.batch-badge').clientWidth,
+        nextText: el.textContent,
+        labels,
+        sixDigit
       };
     });
     expect(nextFit.nameScroll).toBeLessThanOrEqual(nextFit.nameClient);
     expect(nextFit.nextText).toMatch(/^\d+\.\ds$/);
     expect(nextFit.badgeText).toBe('1');
+    expect(nextFit.badgeScroll).toBeLessThanOrEqual(nextFit.badgeClient);
+    expect(nextFit.sixDigit.scroll).toBeLessThanOrEqual(nextFit.sixDigit.client);
+    for (const label of nextFit.labels) {
+      expect(label.scroll, `HUD label "${label.text}" fits at 320px`).toBeLessThanOrEqual(label.client);
+    }
     await page.locator('#btn-menu').click();
     await expect(page.locator('#card-menu')).toBeVisible();
     await waitFrames(page, 2);
@@ -454,6 +492,7 @@ test.describe('320x568 small phone layout', () => {
     expect(menuFit.overlayScroll).toBeLessThanOrEqual(menuFit.overlayClient + 1);
     await expectTouchTarget(page.getByTestId('resume'), 48);
     await expectTouchTarget(page.getByTestId('restart'), 48);
+    await expectTouchTarget(page.getByTestId('recenter'), 48);
     await expectTouchTarget(page.locator('#btn-sound'), 48);
     await page.screenshot({ path: shot('small-menu.png'), animations: 'disabled' });
     await page.getByTestId('resume').click();

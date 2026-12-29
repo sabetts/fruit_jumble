@@ -67,7 +67,7 @@ test('hashSeed is deterministic and separates nearby seeds', () => {
   assert.equal(rng.hashSeed(42), 42);
   assert.equal(rng.hashSeed(0), 1);
   assert.notEqual(rng.hashSeed('42'), 42);
-  for (const seed of ['', 'a', 'fruit-rot', '🍒', 0, 1, 2 ** 32 - 1, -5]) {
+  for (const seed of ['', 'a', 'shake-it', 'shake-it-alt', '🍒', 0, 1, 2 ** 32 - 1, -5]) {
     const value = rng.hashSeed(seed);
     assert.ok(Number.isInteger(value) && value >= 1 && value <= 0xffffffff, `hash for ${String(seed)}`);
   }

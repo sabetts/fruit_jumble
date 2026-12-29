@@ -113,11 +113,14 @@ test('lifecycle transitions are guarded and paused/ready states do not simulate'
   assert.equal(engine.pause(state), true);
   assert.equal(engine.pause(state), false);
   assert.equal(state.status, 'paused');
+  state.accumulator = 0.004;
   const snapshot = JSON.stringify(state);
   assert.deepEqual(engine.step(state, FIXED_DT), []);
   assert.deepEqual(engine.advance(state, 0.5), []);
   assert.deepEqual(engine.run(state, 2), []);
-  assert.equal(JSON.stringify(state), snapshot, 'paused game is frozen');
+  assert.equal(JSON.stringify(state), snapshot, 'paused game is frozen including its accumulator');
+  assert.equal(state.accumulator, 0.004);
+  state.accumulator = 0;
   assert.equal(engine.togglePause(state), 'playing');
   assert.equal(engine.togglePause(state), 'paused');
   assert.equal(engine.resume(state), true);
@@ -157,15 +160,28 @@ test('batches throw fruit in from the top, stagger spawns, and arrive on the tim
   const state = autoPlaying('throwing');
   const expectedCount = engine.batchSizeFor(1);
   const events = [];
+  const spawnSteps = [];
   let guard = 0;
   while (state.spawnQueue.length > 0 && guard++ < 1000) {
     const evs = engine.step(state, FIXED_DT);
-    for (const ev of evs) events.push(ev);
+    for (const ev of evs) {
+      events.push(ev);
+      if (ev.type === 'spawn') spawnSteps.push(guard);
+    }
   }
   const spawns = events.filter((e) => e.type === 'spawn');
   assert.equal(spawns.length, expectedCount);
   assert.equal(state.spawnQueue.length, 0);
   assert.equal(state.batches, 1);
+  // Stagger averages SPAWN_STAGGER (0.085 s = 10.2 fixed steps) rather than rounding up to 0.1 s.
+  assert.deepEqual(spawnSteps.slice(0, 3), [1, 11, 21]);
+  const gaps = spawnSteps.slice(1).map((step, i) => step - spawnSteps[i]);
+  for (const gap of gaps) assert.ok(gap === 10 || gap === 11, `spawn gap ${gap} steps`);
+  const spanSeconds = (spawnSteps[spawnSteps.length - 1] - spawnSteps[0]) * FIXED_DT;
+  const expectedSpan = (expectedCount - 1) * CONFIG.SPAWN_STAGGER;
+  assert.ok(Math.abs(spanSeconds - expectedSpan) <= FIXED_DT, `batch span ${spanSeconds.toFixed(4)}s vs ${expectedSpan.toFixed(4)}s`);
+  const firstSpawn = state.bodies.find((b) => b.id === spawns[0].bodyId) || state.bodies[0];
+  assert.ok(state.maxTier >= 0);
   // Each fruit starts just below the ceiling, non-countable (incoming exemption).
   for (const sp of spawns) {
     assert.ok(sp.y > CEIL && sp.y < CEIL + 80, `spawn y ${sp.y} near the top`);
@@ -195,6 +211,36 @@ test('batches throw fruit in from the top, stagger spawns, and arrive on the tim
   assert.equal(state.spawnQueue.length, engine.batchSizeFor(2) - 1);
   assert.ok(batchEvents.some((e) => e.type === 'spawn' && e.batch === 2));
   assertSane(state);
+});
+
+test('batch spawn updates maxTier and an incoming merge preserves elapsed age', () => {
+  const state = playing('spawn-maxtier');
+  state.batches = 1;
+  state.spawnQueue = [{ tier: 4, x: 224, vx: 0, vy: 180, spin: 0 }];
+  state.spawnTimer = 0;
+  const events = engine.step(state, FIXED_DT);
+  assert.deepEqual(events.map((e) => e.type), ['spawn']);
+  assert.equal(state.bodies[0].tier, 4);
+  assert.equal(state.maxTier, 4, 'spawned Lemon updates maxTier even before any merge');
+  assertSane(state);
+
+  const merged = playing('incoming-age');
+  place(merged, 0, 180, RIM - 70, { countable: false, age: 0.35 });
+  place(merged, 0, 208, RIM - 70, { countable: false, age: 0.8 });
+  const out = engine.step(merged, FIXED_DT);
+  assert.deepEqual(out.map((e) => e.type), ['merge']);
+  assert.equal(merged.bodies[0].countable, false);
+  assert.ok(merged.bodies[0].age >= 0.8, `incoming merge keeps the older age (${merged.bodies[0].age})`);
+
+  // Touch one countable fruit at 0.9 s old: it should fall back one step later, not restart a full second.
+  const blend = playing('incoming-countable-merge');
+  place(blend, 0, 180, RIM - 70, { countable: true, age: 0.9 });
+  place(blend, 0, 208, RIM - 70, { countable: false, age: 0.2 });
+  const blendEvents = engine.step(blend, FIXED_DT);
+  assert.deepEqual(blendEvents.map((e) => e.type), ['merge']);
+  assert.equal(blend.bodies[0].countable, true, 'merge of countable + incoming is countable immediately');
+  assert.ok(blend.bodies[0].age >= 0.9);
+  assert.ok(blend.overfillTimer > 0);
 });
 
 test('forceNextBatch schedules immediately only while playing', () => {
@@ -439,6 +485,36 @@ test('side walls and ceiling contain fruit pushed by full tilt', () => {
     assert.ok(Math.abs(edge - expected) <= 1.5, `settled near wall ${side} from edge ${edge}`);
     assertSane(state);
   }
+});
+
+test('rotated compound silhouettes and merges stay inside every corner of the closed crate', () => {
+  for (const [tx, ty] of [[1, 0], [-1, 0], [0, -1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) {
+    const state = playing(`corner-${tx}-${ty}`);
+    engine.setTilt(state, tx, ty);
+    const banana = place(state, tierOf('banana'), 224, 400, { angle: 0.7, spin: 6 });
+    const pineapple = place(state, tierOf('pineapple'), 224, 400, { angle: -0.4, spin: -5 });
+    const pear = place(state, tierOf('pear'), 224, 400, { angle: 1.1, spin: 4 });
+    engine.run(state, 2.5);
+    assertSane(state);
+    for (const body of [banana, pineapple, pear]) {
+      assert.ok(state.bodies.includes(body) || state.merges > 0);
+    }
+  }
+
+  // A merge at the ceiling still clamps the newborn inside the lid.
+  const topMerge = playing('top-merge');
+  const tier = tierOf('watermelon');
+  const ext = engine.tierExtents(tier, 0);
+  const y = CEIL - ext.minY + 2;
+  place(topMerge, tier, 160, y);
+  place(topMerge, tier, 160 + ext.maxX * 1.7, y);
+  const events = engine.step(topMerge, FIXED_DT);
+  assert.deepEqual(events.map((e) => e.type), ['merge']);
+  const born = topMerge.bodies.find((b) => b.tier === tier + 1);
+  assert.ok(born);
+  const bornExt = engine.bodyExtents(born);
+  assert.ok(born.y + bornExt.minY >= CEIL - 1e-9, 'merged Dragon fruit stays below the lid');
+  assertSane(topMerge);
 });
 
 test('leading fruits merge only when their upright silhouettes actually touch', () => {

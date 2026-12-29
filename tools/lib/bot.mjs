@@ -17,7 +17,7 @@ export const BOT_DECISION_STEPS = Math.round(BOT_DECISION_INTERVAL / CONFIG.FIXE
  * the leading fruit against a wall/floor), and falls back to straight down near danger.
  * Version the strategy name in fixtures if this heuristic changes.
  */
-export function createBot(seed) {
+export function createBot() {
   // Candidate tilt inputs in [-1, 1]^2; gravityDir maps each to a direction on the circle.
   const candidates = [{ x: 0, y: 0, g: engine.gravityDir(0, 0) }];
   const ring = 24;

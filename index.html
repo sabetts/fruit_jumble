@@ -182,8 +182,8 @@ button {
   transform: none;
 }
 
-.icon-btn:focus-visible,
-.btn:focus-visible {
+.kbd .icon-btn:focus-visible,
+.kbd .btn:focus-visible {
   outline: 3px solid #1d7be0;
   outline-offset: 3px;
 }
@@ -219,11 +219,13 @@ button {
 }
 
 .stat-label {
+  overflow: hidden;
   color: #875c4e;
-  font-size: 0.62rem;
+  font-size: 0.65rem;
   font-weight: 900;
   line-height: 1.2;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -232,10 +234,10 @@ button {
   overflow: hidden;
   color: var(--ink);
   font-family: var(--display);
-  font-size: clamp(1.08rem, 4.8vw, 1.45rem);
+  font-size: clamp(0.98rem, 4.8vw, 1.45rem);
   font-weight: 900;
   line-height: 1.08;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -266,8 +268,8 @@ button {
 
 .next-label {
   color: #ffcf8a;
-  font-size: 0.58rem;
-  letter-spacing: 0.09em;
+  font-size: 0.62rem;
+  letter-spacing: 0.07em;
 }
 
 .next-name {
@@ -282,10 +284,12 @@ button {
 }
 
 .batch-badge {
-  display: inline-grid;
+  display: inline-flex;
   flex: 0 0 auto;
-  place-items: center;
-  min-width: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 32px;
   height: 30px;
   padding: 0 6px;
   color: var(--ink);
@@ -294,7 +298,7 @@ button {
   border-radius: 999px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
   font-family: var(--display);
-  font-size: 0.86rem;
+  font-size: 0.82rem;
   font-weight: 900;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -660,7 +664,7 @@ button {
   top: 3px;
   right: 3px;
   color: #a33a30;
-  font-size: 7px;
+  font-size: 8px;
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.01em;
@@ -840,9 +844,9 @@ button {
 
 .tile-label {
   color: var(--ink-soft);
-  font-size: 0.59rem;
+  font-size: 0.64rem;
   font-weight: 900;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -971,7 +975,7 @@ button {
 }
 
 @media (max-height: 640px) {
-  /* Keep the danger pill compact so it clears the held Lemon's cooldown ring on 320x568. */
+  /* Keep the danger pill compact and clear of the crate lid on 320x568. */
   .danger-pill {
     top: 6px;
     gap: 6px;
@@ -1060,12 +1064,12 @@ button {
           <span class="stat-label">Best</span>
           <strong id="best" class="stat-value" data-testid="best">0</strong>
         </div>
-        <div id="next-card" class="next-card" aria-label="Next batch">
+        <div id="next-card" class="next-card" role="group" aria-label="Next batch">
           <div class="next-copy">
             <span class="stat-label next-label">Next batch</span>
             <span id="next-name" class="next-name" data-testid="next-name">&mdash;</span>
           </div>
-          <span class="batch-badge" aria-hidden="true"><span id="batch-num" data-testid="batch-num">&ndash;</span></span>
+          <span class="batch-badge" aria-hidden="true">#<span id="batch-num" data-testid="batch-num">&ndash;</span></span>
         </div>
         <button id="btn-menu" class="icon-btn menu-btn" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded="false" title="Menu (P)" disabled>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -1080,14 +1084,14 @@ button {
     <main id="stage">
       <canvas id="game" tabindex="0" aria-label="Shake It playfield. Tip your phone to tumble the fruit, or drag and use arrow keys to tilt. Matching fruit merge when they touch. P opens the menu." data-testid="game"></canvas>
 
-      <div id="danger" class="danger-pill" role="status" aria-live="assertive" hidden>
+      <div id="danger" class="danger-pill" aria-hidden="true" hidden>
         <span class="danger-label">Clear the line!</span>
         <span id="danger-time" class="danger-time" aria-hidden="true">2.5s</span>
         <span class="danger-bar" aria-hidden="true"><span id="danger-fill"></span></span>
       </div>
 
       <div id="hint" class="hint" aria-hidden="true">
-        <span class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
+        <span id="hint-touch" class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
         <span class="kbd-note">Drag or arrow keys to tilt</span>
       </div>
 
@@ -1105,7 +1109,7 @@ button {
           </button>
           <p class="eyebrow start-eyebrow">A tumble-and-merge game</p>
           <h1 id="start-title" class="logo">Shake <span>It</span></h1>
-          <p class="lede">A big batch of fruit drops in. Tip your phone to tumble it together &mdash; two of a kind <strong>pop</strong> into the next fruit. Keep the pile below the line until the next batch lands!</p>
+          <p class="lede">A big batch of fruit drops in. Tilt the crate &mdash; tip your phone or drag &mdash; to tumble matching fruit together. Two of a kind <strong>pop</strong> into the next fruit. Keep the pile below the rot line or the bin fills up!</p>
           <canvas id="ladder-canvas" class="ladder" width="600" height="104" role="img" aria-label="Fruit progression from cherry to dragon fruit: cherry, strawberry, grape, lime, lemon, banana, peach, orange, apple, pear, pineapple, watermelon, dragon fruit"></canvas>
           <button id="btn-play" class="btn btn-primary" type="button" data-testid="play">Play</button>
           <p class="card-note">
@@ -1133,6 +1137,7 @@ button {
           </div>
           <button id="btn-resume" class="btn btn-primary" type="button" data-testid="resume">Resume</button>
           <button id="btn-restart" class="btn btn-ghost" type="button" data-testid="restart"><span id="restart-label">Start over</span></button>
+          <button id="btn-recenter" class="btn btn-ghost" type="button" data-testid="recenter" title="Re-zero the tilt neutral hold (R during play)">Recenter tilt</button>
           <button id="btn-sound" class="btn btn-ghost menu-sound sound-toggle" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound (M)">
             <span class="menu-sound-icon" aria-hidden="true">
               <svg id="icon-sound-on" class="icon sound-on-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -1147,8 +1152,8 @@ button {
             <span id="sound-label" class="sound-label">Sound on</span>
           </button>
           <p class="card-note">
-            <span class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
-            <span class="kbd-note">Drag or &larr;&uarr;&darr;&rarr; tilt &middot; P or Esc resumes</span>
+            <span class="touch-note">Tip your phone &middot; drag also tilts</span>
+            <span class="kbd-note">Drag or &larr;&uarr;&darr;&rarr; tilt &middot; R recenters &middot; P resumes</span>
           </p>
         </section>
 
@@ -1193,6 +1198,7 @@ button {
         </section>
       </div>
 
+      <div id="alert" class="sr-only" role="alert"></div>
       <div id="live" class="sr-only" aria-live="polite"></div>
     </main>
   </div>
@@ -1618,7 +1624,7 @@ button {
       mass: bodyMass(radius),
       countable: opts.countable !== false,
       touched: false,
-      age: 0
+      age: opts.age || 0
     };
   }
 
@@ -2030,8 +2036,10 @@ button {
       events.push({ type: 'batch', index: info.index, count: info.count, interval: info.interval });
     }
 
-    // Release queued batch fruit one by one from the top of the bin.
+    // Release queued batch fruit one by one from the top of the crate. Decrement first and
+    // carry the remainder so spawns average SPAWN_STAGGER (0.085 s) on the 1/120 s grid.
     if (state.spawnQueue.length > 0) {
+      state.spawnTimer -= dt;
       if (state.spawnTimer <= 0) {
         const spec = state.spawnQueue.shift();
         const ext = tierExtents(spec.tier, 0);
@@ -2044,10 +2052,9 @@ button {
           countable: false
         });
         state.bodies.push(body);
+        if (spec.tier > state.maxTier) state.maxTier = spec.tier;
         events.push({ type: 'spawn', bodyId: body.id, tier: spec.tier, x: body.x, y: body.y, batch: state.batches });
-        state.spawnTimer = CONFIG.SPAWN_STAGGER;
-      } else {
-        state.spawnTimer -= dt;
+        state.spawnTimer += CONFIG.SPAWN_STAGGER;
       }
     }
 
@@ -2130,6 +2137,7 @@ button {
         vy: (a.vy * a.mass + b.vy * b.mass) / totalMass - pop,
         angle: mergedAngle,
         spin: clampSpin((a.spin + b.spin) * 0.4),
+        age: Math.max(a.age, b.age),
         // A merge of two already-countable fruit counts immediately (so merging above the
         // rim never pauses the timer). Merging two incoming fruit overhead stays incoming.
         countable: a.countable || b.countable
@@ -2253,7 +2261,7 @@ button {
       const stepEvents = step(state, FIXED_DT);
       for (let j = 0; j < stepEvents.length; j++) events.push(stepEvents[j]);
     }
-    state.accumulator = 0;
+    if (state.status === 'playing') state.accumulator = 0;
     return events;
   }
 
@@ -3688,6 +3696,8 @@ button {
       ctx.restore();
     }
 
+    const orderedBodies = [];
+
     function render(state, opts) {
       const options = opts || {};
       if (!canvas) return;
@@ -3715,10 +3725,12 @@ button {
       if (shake.x || shake.y) ctx.translate(shake.x, shake.y);
       drawDangerWash(ctx, state, options);
 
-      // Draw larger fruit behind smaller ones for a tidier pile.
-      const ordered = state.bodies.slice().sort((a, b) => b.r - a.r || a.id - b.id);
-      for (let i = 0; i < ordered.length; i++) {
-        const b = ordered[i];
+      // Draw larger fruit behind smaller ones for a tidier pile (reuse scratch array).
+      orderedBodies.length = 0;
+      for (let i = 0; i < state.bodies.length; i++) orderedBodies.push(state.bodies[i]);
+      orderedBodies.sort((a, b) => b.r - a.r || a.id - b.id);
+      for (let i = 0; i < orderedBodies.length; i++) {
+        const b = orderedBodies[i];
         const pop = fx && fx.getPopScale ? fx.getPopScale(b.id) : 1;
         drawFruitFast(ctx, b.tier, b.x, b.y, b.r, b.angle, view, pop);
       }
@@ -3973,7 +3985,10 @@ button {
       danger: $('danger'),
       dangerTime: $('danger-time'),
       dangerFill: $('danger-fill'),
+      alert: $('alert'),
       hint: $('hint'),
+      hintTouch: $('hint-touch'),
+      recenterBtn: $('btn-recenter'),
       ladder: $('ladder-canvas'),
       overScore: $('over-score'),
       overSummary: $('over-summary'),
@@ -4013,6 +4028,11 @@ button {
     let sensorTiltX = 0;
     let sensorTiltY = 0;
     let sensorLastAt = 0;
+    // idle | pending | awaiting | active | denied | unavailable
+    let sensorState = 'idle';
+    let sensorWaitSince = 0;
+    let startingPlay = false;
+    let renderDirty = true;
     // Debug setTilt holds its value until the player touches an input or starts a new game.
     let debugTiltLock = false;
     let debugTiltX = 0;
@@ -4035,8 +4055,9 @@ button {
       if (el.restartBtn) el.restartBtn.classList.remove('is-armed');
     }
 
-    const lastUi = { score: null, best: null, nextText: null, batch: null, status: null };
+    const lastUi = { score: null, best: null, nextText: null, batch: null, status: null, nextAria: null };
     let lastDangerVisible = null;
+    let lastDangerTransform = null;
     let lastHintVisible = null;
 
     audio.setMuted(muted);
@@ -4128,10 +4149,11 @@ button {
         lastUi.batch = batch;
       }
       if (el.nextCard) {
-        el.nextCard.setAttribute(
-          'aria-label',
-          ready ? 'Next batch' : `Batch ${batch}, next batch in ${remaining.toFixed(1)} seconds`
-        );
+        const nextAria = ready ? 'Next batch' : `Batch ${batch}, next batch in ${remaining.toFixed(1)} seconds`;
+        if (force || lastUi.nextAria !== nextAria) {
+          el.nextCard.setAttribute('aria-label', nextAria);
+          lastUi.nextAria = nextAria;
+        }
       }
       if (force || lastUi.status !== state.status) {
         syncBodyStatus();
@@ -4144,13 +4166,31 @@ button {
       if (lastDangerVisible !== show) {
         el.danger.hidden = !show;
         lastDangerVisible = show;
+        if (el.alert) el.alert.textContent = show ? 'Clear the line! Fruit is above the rot line.' : '';
       }
       if (!show) return;
       const remaining = Math.max(0, CONFIG.OVERFILL_GRACE - state.overfillTimer);
       const text = remaining.toFixed(1) + 's';
       if (el.dangerTime.textContent !== text) el.dangerTime.textContent = text;
       const fraction = Math.max(0, Math.min(1, remaining / CONFIG.OVERFILL_GRACE));
-      el.dangerFill.style.transform = `scaleX(${fraction.toFixed(3)})`;
+      const transform = `scaleX(${fraction.toFixed(3)})`;
+      if (lastDangerTransform !== transform) {
+        el.dangerFill.style.transform = transform;
+        lastDangerTransform = transform;
+      }
+    }
+
+    function syncHintCopy() {
+      if (!el.hintTouch) return;
+      const sensorUsable = sensorState === 'pending' || sensorState === 'awaiting' || sensorState === 'active';
+      const copy = sensorUsable ? 'Tip your phone to tumble \u00b7 drag also tilts' : 'Drag to tilt the crate';
+      if (el.hintTouch.textContent !== copy) el.hintTouch.textContent = copy;
+    }
+
+    function setSensorState(next) {
+      if (sensorState === next) return;
+      sensorState = next;
+      syncHintCopy();
     }
 
     function updateHint() {
@@ -4186,6 +4226,7 @@ button {
 
     function showOverlay(name) {
       overlayScreen = name || null;
+      renderDirty = true;
       resetRestartConfirm();
       // Dialogs are modal: remove the HUD (stats/menu button) and canvas from the
       // accessibility/focus tree while a card is open; the hint is hidden separately while
@@ -4214,12 +4255,38 @@ button {
       }
     }
 
-    function clearHeldInput() {
+    function cancelDrag() {
+      const pointerId = dragPointerId;
       dragging = false;
       dragPointerId = null;
       dragTiltX = 0;
       dragTiltY = 0;
+      if (pointerId !== null) {
+        try {
+          el.canvas.releasePointerCapture(pointerId);
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    function clearHeldInput() {
+      cancelDrag();
       heldKeys.clear();
+    }
+
+    function recenterTilt(announce) {
+      sensorBaseline = null;
+      sensorLive = false;
+      sensorTiltX = 0;
+      sensorTiltY = 0;
+      if (sensorListening) setSensorState('awaiting');
+      currentTiltX = 0;
+      currentTiltY = 0;
+      debugTiltLock = false;
+      if (state) engine.setTilt(state, 0, 0);
+      if (announce && el.live) el.live.textContent = 'Tilt recentered. Hold your phone comfortably.';
+      renderDirty = true;
     }
 
     function resetTiltInput() {
@@ -4231,6 +4298,7 @@ button {
       sensorTiltX = 0;
       sensorTiltY = 0;
       sensorLastAt = 0;
+      if (state) engine.setTilt(state, 0, 0);
     }
 
     function startNewGame(explicitSeed) {
@@ -4247,9 +4315,11 @@ button {
       hintDismissed = false;
       fx.clear();
       lastDangerVisible = null;
+      lastDangerTransform = null;
       lastHintVisible = null;
       el.danger.hidden = true;
       lastFrame = 0;
+      renderDirty = true;
 
       showOverlay('start');
       updateHud(true);
@@ -4284,19 +4354,21 @@ button {
       if (typeof gamma !== 'number' || typeof beta !== 'number' || !Number.isFinite(gamma) || !Number.isFinite(beta)) {
         return;
       }
+      sensorLastAt = performance.now();
+      debugTiltLock = false;
+      setSensorState('active');
       if (!sensorBaseline) {
-        // First event establishes the neutral hold; no tilt until the player actually leans.
+        // First valid event establishes the neutral hold; no tilt until the player actually leans.
         sensorBaseline = { gamma, beta };
         sensorTiltX = 0;
         sensorTiltY = 0;
         sensorLive = true;
-        sensorLastAt = performance.now();
         return;
       }
       sensorTiltX = clamp((gamma - sensorBaseline.gamma) / SENSOR_RANGE_DEG, -1, 1);
       sensorTiltY = clamp((beta - sensorBaseline.beta) / SENSOR_RANGE_DEG, -1, 1);
       sensorLive = true;
-      sensorLastAt = performance.now();
+      if (Math.abs(sensorTiltX) > 0.25 || Math.abs(sensorTiltY) > 0.25) hintDismissed = true;
     }
 
     function enableOrientation() {
@@ -4305,44 +4377,96 @@ button {
       global.addEventListener('deviceorientation', onDeviceOrientation);
     }
 
+    /**
+     * Request/attach orientation input. Returns a promise when the browser exposes an async
+     * permission request (iOS); otherwise attaches immediately and returns null.
+     */
     function requestOrientationPermission() {
       const DOE = global.DeviceOrientationEvent;
-      if (!DOE) return;
+      if (!DOE) {
+        setSensorState('unavailable');
+        return null;
+      }
+      if (sensorListening) {
+        setSensorState('awaiting');
+        return null;
+      }
       if (typeof DOE.requestPermission === 'function') {
+        setSensorState('pending');
         try {
           const request = DOE.requestPermission();
           if (request && typeof request.then === 'function') {
-            request
+            return request
               .then((result) => {
-                if (result === 'granted') enableOrientation();
+                if (result === 'granted') {
+                  enableOrientation();
+                  sensorWaitSince = performance.now();
+                  setSensorState('awaiting');
+                  return true;
+                }
+                setSensorState('denied');
+                return false;
               })
               .catch(() => {
-                /* denied or unavailable: drag and keyboard still work */
+                setSensorState('denied');
+                return false;
               });
           }
         } catch {
-          /* permission request must not break play */
+          setSensorState('denied');
+          return Promise.resolve(false);
         }
-      } else {
-        enableOrientation();
+        setSensorState('denied');
+        return null;
       }
+      enableOrientation();
+      setSensorState('awaiting');
+      return null;
     }
 
-    function beginPlay() {
+    function finishBeginPlay() {
+      startingPlay = false;
       if (!state || state.status !== 'ready') return;
       engine.start(state);
       clearHeldInput();
       resetTiltInput();
+      if (sensorListening) setSensorState('awaiting');
       hintDismissed = false;
-      requestOrientationPermission();
+      sensorWaitSince = performance.now();
       audio.unlock();
       audio.play('start');
       showOverlay(null);
       lastFrame = 0;
+      renderDirty = true;
       updateHud(true);
       updateHint();
       syncBodyStatus();
       focusElement(el.canvas);
+    }
+
+    function beginPlay() {
+      if (!state || state.status !== 'ready' || startingPlay) return;
+      startingPlay = true;
+      if (!sensorListening) {
+        const pending = requestOrientationPermission();
+        if (pending && typeof pending.then === 'function') {
+          // Wait for the motion prompt to settle so batch 1 does not tick down under the dialog.
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            finishBeginPlay();
+          };
+          const timer = setTimeout(done, 4000);
+          pending.then(done, done);
+          renderDirty = true;
+          return;
+        }
+      } else {
+        setSensorState('awaiting');
+      }
+      finishBeginPlay();
     }
 
     function openMenu() {
@@ -4361,11 +4485,9 @@ button {
       engine.resume(state);
       clearHeldInput();
       // Re-zero the neutral sensor hold so a changed posture does not yank the pile.
-      sensorBaseline = null;
-      sensorLive = false;
-      sensorTiltX = 0;
-      sensorTiltY = 0;
-      requestOrientationPermission();
+      recenterTilt(false);
+      sensorWaitSince = performance.now();
+      if (!sensorListening) requestOrientationPermission();
       audio.unlock();
       showOverlay(null);
       lastFrame = 0;
@@ -4393,15 +4515,21 @@ button {
 
     function handleEvents(events) {
       if (!events || events.length === 0) return;
+      const announcements = [];
+      let mergesThisCall = 0;
+      let gainedThisCall = 0;
+      let lastMerge = null;
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (ev.type === 'merge') {
           fx.emitMerge(ev);
           audio.play('merge', { tier: ev.tier, combo: fx.getChain() });
-          el.live.textContent = `Merged into ${tiers.LIST[ev.tier].name}. Plus ${ev.gained}. Score ${ev.score}.`;
+          mergesThisCall++;
+          gainedThisCall += ev.gained;
+          lastMerge = ev;
         } else if (ev.type === 'batch') {
           audio.play('batch');
-          el.live.textContent = `Batch ${ev.index} incoming with ${ev.count} fruit.`;
+          announcements.push(`Batch ${ev.index} incoming with ${ev.count} fruit.`);
         } else if (ev.type === 'gameover') {
           fx.emitGameOver();
           audio.play('gameover');
@@ -4409,6 +4537,13 @@ button {
           break;
         }
       }
+      // Coalesce same-step cascades into one polite announcement so the live region is not spammed.
+      if (mergesThisCall === 1 && lastMerge) {
+        announcements.push(`Merged into ${tiers.LIST[lastMerge.tier].name}. Plus ${gainedThisCall}. Score ${lastMerge.score}.`);
+      } else if (mergesThisCall > 1 && lastMerge) {
+        announcements.push(`Merged ${mergesThisCall} times. Plus ${gainedThisCall}. Score ${lastMerge.score}.`);
+      }
+      if (announcements.length > 0) el.live.textContent = announcements.join(' ');
     }
 
     // ---------- input ----------
@@ -4422,10 +4557,9 @@ button {
     function onPointerDown(event) {
       if (event.pointerType === 'mouse' && event.button !== 0) return;
       if (!state || state.status !== 'playing' || overlayScreen) return;
-      // One active pointer owns the tilt. A second finger (or a stray palm) must not hijack it.
+      // One active pointer owns the tilt. A thumb resting in the bottom margin never claims it,
+      // so a second finger on the playfield can still start dragging.
       if (dragging) return;
-      if (event.isPrimary === false) return;
-      // A thumb resting in the bottom paper margin is not a tilt gesture.
       if (inBottomMargin(event)) return;
       audio.unlock();
       debugTiltLock = false;
@@ -4482,11 +4616,16 @@ button {
       }
     }
 
+    function normalizeKey(key) {
+      return typeof key === 'string' && key.length === 1 ? key.toLowerCase() : key;
+    }
+
     function tiltKeyDirection(key) {
-      if (key === 'ArrowLeft' || key === 'a' || key === 'A') return [-1, 0];
-      if (key === 'ArrowRight' || key === 'd' || key === 'D') return [1, 0];
-      if (key === 'ArrowUp' || key === 'w' || key === 'W') return [0, -1];
-      if (key === 'ArrowDown' || key === 's' || key === 'S') return [0, 1];
+      const k = normalizeKey(key);
+      if (k === 'ArrowLeft' || k === 'a') return [-1, 0];
+      if (k === 'ArrowRight' || k === 'd') return [1, 0];
+      if (k === 'ArrowUp' || k === 'w') return [0, -1];
+      if (k === 'ArrowDown' || k === 's') return [0, 1];
       return null;
     }
 
@@ -4556,11 +4695,17 @@ button {
 
       if (!state) return;
       if (tiltDir) {
-        clearHeldInput();
+        // Starting a new tilt key releases an active drag; OS auto-repeat must not.
+        if (!event.repeat) cancelDrag();
         debugTiltLock = false;
-        heldKeys.add(key);
+        heldKeys.add(normalizeKey(key));
         hintDismissed = true;
         event.preventDefault();
+      } else if (key === 'r' || key === 'R') {
+        if (state.status === 'playing') {
+          recenterTilt(true);
+          event.preventDefault();
+        }
       } else if (key === 'p' || key === 'P' || key === 'Escape') {
         event.preventDefault();
         togglePause();
@@ -4568,21 +4713,17 @@ button {
     }
 
     function onKeyUp(event) {
-      if (tiltKeyDirection(event.key)) heldKeys.delete(event.key);
+      const key = normalizeKey(event.key);
+      if (tiltKeyDirection(key)) heldKeys.delete(key);
     }
 
     function onWindowBlur() {
-      heldKeys.clear();
-      if (dragging) {
-        dragging = false;
-        dragPointerId = null;
-        dragTiltX = 0;
-        dragTiltY = 0;
-      }
+      clearHeldInput();
     }
 
     function onResize() {
       renderer.resize();
+      renderDirty = true;
       if (!state) return;
       if (overlayScreen === 'start') renderer.drawLadder(el.ladder);
       if (overlayScreen === 'over') renderer.drawPreview(el.overFruit, state.maxTier);
@@ -4702,6 +4843,7 @@ button {
         if (events.length) handleEvents(events);
         // Debug stepping skips wall-clock time; clear transient FX so popups do not pile up.
         if ((Number(seconds) || 0) >= 0.1) fx.clear();
+        renderDirty = true;
         syncBest();
         updateHud(true);
         updateDanger();
@@ -4711,15 +4853,18 @@ button {
       nextBatch() {
         if (!state) return null;
         const info = engine.forceNextBatch(state);
+        renderDirty = true;
         updateHud(true);
         return info;
       },
       addFruit(tier, x, y, options) {
         const body = engine.addFruit(state, tier, x, y, options || {});
+        renderDirty = true;
         return { id: body.id, tier: body.tier, x: body.x, y: body.y };
       },
       setOverfill(seconds) {
         state.overfillTimer = Math.max(0, Math.min(CONFIG.OVERFILL_GRACE, Number(seconds) || 0));
+        renderDirty = true;
         updateDanger();
         return state.overfillTimer;
       },
@@ -4727,6 +4872,7 @@ button {
         state.spawnQueue = [];
         state.spawnTimer = 0;
         state.nextBatchTimer = CONFIG.BATCH_BASE_INTERVAL;
+        renderDirty = true;
         updateHud(true);
         return snapshot();
       },
@@ -4751,6 +4897,7 @@ button {
         }
         const events = engine.run(state, 0.25);
         if (events.length) handleEvents(events);
+        renderDirty = true;
         updateHud(true);
         updateDanger();
         updateHint();
@@ -4759,6 +4906,7 @@ button {
       forceGameOver,
       freeze(value) {
         debugFrozen = !!value;
+        renderDirty = true;
         return debugFrozen;
       },
       world: WORLD,
@@ -4780,6 +4928,9 @@ button {
 
       if (state.status === 'playing') {
         if (!debugFrozen) {
+          if (sensorState === 'awaiting' && now - sensorWaitSince > 1500) {
+            setSensorState('unavailable');
+          }
           const target = computeInputTarget(now);
           const k = 1 - Math.exp(-Math.min(rawDt, 0.05) * TILT_SMOOTH_RATE);
           currentTiltX += (target.x - currentTiltX) * k;
@@ -4791,14 +4942,18 @@ button {
           fx.update(rawDt);
           syncBest();
         }
-      } else if (state.status === 'over') {
+      } else if (state.status === 'over' && !debugFrozen) {
         fx.update(rawDt);
       }
 
       updateHud(false);
       updateDanger();
       updateHint();
-      renderer.render(state, { fx, time: now / 1000, reducedMotion: !!(reduceQuery && reduceQuery.matches) });
+      const shouldRender = state.status === 'playing' || state.status === 'over' || renderDirty;
+      if (shouldRender) {
+        renderer.render(state, { fx, time: now / 1000, reducedMotion: !!(reduceQuery && reduceQuery.matches) });
+        renderDirty = false;
+      }
       if (debugHandle && now - lastDebugUpdate > 140) {
         lastDebugUpdate = now;
         debugHandle.update(debugText());
@@ -4807,9 +4962,16 @@ button {
 
     // ---------- wiring ----------
     syncMuteUi();
+    syncHintCopy();
     el.playBtn.addEventListener('click', beginPlay);
     el.resumeBtn.addEventListener('click', resumeGame);
     el.restartBtn.addEventListener('click', onRestartClick);
+    if (el.recenterBtn) {
+      el.recenterBtn.addEventListener('click', () => {
+        audio.unlock();
+        recenterTilt(true);
+      });
+    }
     el.againBtn.addEventListener('click', restartRun);
     el.menuBtn.addEventListener('click', () => {
       openMenu();

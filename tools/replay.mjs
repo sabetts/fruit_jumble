@@ -35,13 +35,12 @@ function readValue(argv, index, flag) {
 }
 
 function parseArgs(argv) {
-  const args = { fixture: null, writeFixture: null, seed: null, botSeed: null, maxTime: 600, quiet: false, help: false };
+  const args = { fixture: null, writeFixture: null, seed: null, maxTime: 600, quiet: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--fixture') args.fixture = readValue(argv, i++, a);
     else if (a === '--write-fixture') args.writeFixture = readValue(argv, i++, a);
     else if (a === '--seed') args.seed = readValue(argv, i++, a);
-    else if (a === '--bot-seed') args.botSeed = readValue(argv, i++, a);
     else if (a === '--max-time') args.maxTime = Number(readValue(argv, i++, a));
     else if (a === '--quiet' || a === '-q') args.quiet = true;
     else if (a === '--help' || a === '-h') args.help = true;
@@ -61,7 +60,7 @@ function help() {
 
 Usage:
   node tools/replay.mjs [--fixture PATH]        verify a fixture (default: tests/fixtures/smoke-replay.json)
-  node tools/replay.mjs --write-fixture PATH --seed SEED [--bot-seed SEED] [--max-time SEC]
+  node tools/replay.mjs --write-fixture PATH --seed SEED [--max-time SEC]
   node tools/replay.mjs --seed SEED [--max-time SEC]
   node tools/replay.mjs --help
 
@@ -88,10 +87,7 @@ async function main() {
   if (args.writeFixture) {
     const outPath = path.resolve(process.cwd(), args.writeFixture);
     const seed = args.seed || 'fixture-' + Date.now().toString(36);
-    const fixture = makeFixture(seed, {
-      botSeed: args.botSeed === null ? undefined : args.botSeed,
-      maxTime: args.maxTime
-    });
+    const fixture = makeFixture(seed, { maxTime: args.maxTime });
     const selfCheck = verifyFixture(fixture);
     if (!selfCheck.ok) {
       console.error('replay: generated fixture failed its own verification');
@@ -131,7 +127,6 @@ async function main() {
   // --seed without a fixture: just run the bot and print a summary.
   const run = recordBotRun({
     seed: args.seed,
-    botSeed: args.botSeed === null ? undefined : args.botSeed,
     maxSteps: Math.floor(args.maxTime / CONFIG.FIXED_DT)
   });
   const summary = summarize(run.state);

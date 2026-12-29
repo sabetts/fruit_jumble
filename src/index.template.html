@@ -21,12 +21,12 @@
           <span class="stat-label">Best</span>
           <strong id="best" class="stat-value" data-testid="best">0</strong>
         </div>
-        <div id="next-card" class="next-card" aria-label="Next batch">
+        <div id="next-card" class="next-card" role="group" aria-label="Next batch">
           <div class="next-copy">
             <span class="stat-label next-label">Next batch</span>
             <span id="next-name" class="next-name" data-testid="next-name">&mdash;</span>
           </div>
-          <span class="batch-badge" aria-hidden="true"><span id="batch-num" data-testid="batch-num">&ndash;</span></span>
+          <span class="batch-badge" aria-hidden="true">#<span id="batch-num" data-testid="batch-num">&ndash;</span></span>
         </div>
         <button id="btn-menu" class="icon-btn menu-btn" type="button" aria-label="Open menu" aria-haspopup="dialog" aria-expanded="false" title="Menu (P)" disabled>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -41,14 +41,14 @@
     <main id="stage">
       <canvas id="game" tabindex="0" aria-label="Shake It playfield. Tip your phone to tumble the fruit, or drag and use arrow keys to tilt. Matching fruit merge when they touch. P opens the menu." data-testid="game"></canvas>
 
-      <div id="danger" class="danger-pill" role="status" aria-live="assertive" hidden>
+      <div id="danger" class="danger-pill" aria-hidden="true" hidden>
         <span class="danger-label">Clear the line!</span>
         <span id="danger-time" class="danger-time" aria-hidden="true">2.5s</span>
         <span class="danger-bar" aria-hidden="true"><span id="danger-fill"></span></span>
       </div>
 
       <div id="hint" class="hint" aria-hidden="true">
-        <span class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
+        <span id="hint-touch" class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
         <span class="kbd-note">Drag or arrow keys to tilt</span>
       </div>
 
@@ -66,7 +66,7 @@
           </button>
           <p class="eyebrow start-eyebrow">A tumble-and-merge game</p>
           <h1 id="start-title" class="logo">Shake <span>It</span></h1>
-          <p class="lede">A big batch of fruit drops in. Tip your phone to tumble it together &mdash; two of a kind <strong>pop</strong> into the next fruit. Keep the pile below the line until the next batch lands!</p>
+          <p class="lede">A big batch of fruit drops in. Tilt the crate &mdash; tip your phone or drag &mdash; to tumble matching fruit together. Two of a kind <strong>pop</strong> into the next fruit. Keep the pile below the rot line or the bin fills up!</p>
           <canvas id="ladder-canvas" class="ladder" width="600" height="104" role="img" aria-label="Fruit progression from cherry to dragon fruit: cherry, strawberry, grape, lime, lemon, banana, peach, orange, apple, pear, pineapple, watermelon, dragon fruit"></canvas>
           <button id="btn-play" class="btn btn-primary" type="button" data-testid="play">Play</button>
           <p class="card-note">
@@ -94,6 +94,7 @@
           </div>
           <button id="btn-resume" class="btn btn-primary" type="button" data-testid="resume">Resume</button>
           <button id="btn-restart" class="btn btn-ghost" type="button" data-testid="restart"><span id="restart-label">Start over</span></button>
+          <button id="btn-recenter" class="btn btn-ghost" type="button" data-testid="recenter" title="Re-zero the tilt neutral hold (R during play)">Recenter tilt</button>
           <button id="btn-sound" class="btn btn-ghost menu-sound sound-toggle" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound (M)">
             <span class="menu-sound-icon" aria-hidden="true">
               <svg id="icon-sound-on" class="icon sound-on-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -108,8 +109,8 @@
             <span id="sound-label" class="sound-label">Sound on</span>
           </button>
           <p class="card-note">
-            <span class="touch-note">Tip your phone to tumble &middot; drag also tilts</span>
-            <span class="kbd-note">Drag or &larr;&uarr;&darr;&rarr; tilt &middot; P or Esc resumes</span>
+            <span class="touch-note">Tip your phone &middot; drag also tilts</span>
+            <span class="kbd-note">Drag or &larr;&uarr;&darr;&rarr; tilt &middot; R recenters &middot; P resumes</span>
           </p>
         </section>
 
@@ -154,6 +155,7 @@
         </section>
       </div>
 
+      <div id="alert" class="sr-only" role="alert"></div>
       <div id="live" class="sr-only" aria-live="polite"></div>
     </main>
   </div>

@@ -227,7 +227,7 @@
       mass: bodyMass(radius),
       countable: opts.countable !== false,
       touched: false,
-      age: 0
+      age: opts.age || 0
     };
   }
 
@@ -639,8 +639,10 @@
       events.push({ type: 'batch', index: info.index, count: info.count, interval: info.interval });
     }
 
-    // Release queued batch fruit one by one from the top of the bin.
+    // Release queued batch fruit one by one from the top of the crate. Decrement first and
+    // carry the remainder so spawns average SPAWN_STAGGER (0.085 s) on the 1/120 s grid.
     if (state.spawnQueue.length > 0) {
+      state.spawnTimer -= dt;
       if (state.spawnTimer <= 0) {
         const spec = state.spawnQueue.shift();
         const ext = tierExtents(spec.tier, 0);
@@ -653,10 +655,9 @@
           countable: false
         });
         state.bodies.push(body);
+        if (spec.tier > state.maxTier) state.maxTier = spec.tier;
         events.push({ type: 'spawn', bodyId: body.id, tier: spec.tier, x: body.x, y: body.y, batch: state.batches });
-        state.spawnTimer = CONFIG.SPAWN_STAGGER;
-      } else {
-        state.spawnTimer -= dt;
+        state.spawnTimer += CONFIG.SPAWN_STAGGER;
       }
     }
 
@@ -739,6 +740,7 @@
         vy: (a.vy * a.mass + b.vy * b.mass) / totalMass - pop,
         angle: mergedAngle,
         spin: clampSpin((a.spin + b.spin) * 0.4),
+        age: Math.max(a.age, b.age),
         // A merge of two already-countable fruit counts immediately (so merging above the
         // rim never pauses the timer). Merging two incoming fruit overhead stays incoming.
         countable: a.countable || b.countable
@@ -862,7 +864,7 @@
       const stepEvents = step(state, FIXED_DT);
       for (let j = 0; j < stepEvents.length; j++) events.push(stepEvents[j]);
     }
-    state.accumulator = 0;
+    if (state.status === 'playing') state.accumulator = 0;
     return events;
   }
 

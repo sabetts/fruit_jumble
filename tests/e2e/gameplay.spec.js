@@ -205,8 +205,12 @@ test.describe('phone gameplay', () => {
     expect(snap.batches).toBe(1);
     expect(snap.bodies.length).toBeGreaterThan(0);
     expect(snap.pendingSpawns).toBeGreaterThan(0);
+    // Freshly thrown fruit overhead are still incoming (even if they bump or merge), so no warning yet.
+    expect(snap.overfillTimer).toBe(0);
+    await expect(page.locator('#danger')).toBeHidden();
     await expect(page.getByTestId('next-name')).toHaveText(snap.nextBatchTimer.toFixed(1) + 's');
     await expect(page.getByTestId('batch-num')).toHaveText('1');
+    await expect(page.locator('#next-card')).toHaveAttribute('aria-label', /Batch 1, next batch in \d+\.\d seconds/);
 
     // Advance to just past the scheduled arrival of batch 2.
     snap = await debugStep(page, snap.nextBatchTimer + 0.05);
@@ -272,7 +276,43 @@ test.describe('phone gameplay', () => {
     await page.mouse.up();
     await waitFrames(page, 2);
 
-    // Synthetic multi-touch: pointer A owns the tilt; pointer B down/move/up is ignored.
+    // A thumb resting in the margin is ignored and must not consume pointer ownership:
+    // a second (non-primary) finger on the playfield can still start tilting.
+    const marginPoint = { x, y };
+    const playPoint = await worldToClient(page, 224, 430);
+    const afterThumb = await page.evaluate(
+      ({ marginPoint, playPoint }) => {
+        const si = window.__shakeIt;
+        const canvas = document.getElementById('game');
+        const pe = (type, id, primary, pt, buttons) =>
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            pointerId: id,
+            pointerType: 'touch',
+            isPrimary: primary,
+            button: 0,
+            buttons,
+            clientX: pt.x,
+            clientY: pt.y
+          });
+        canvas.dispatchEvent(pe('pointerdown', 21, true, marginPoint, 1));
+        canvas.dispatchEvent(pe('pointerdown', 22, false, playPoint, 1));
+        canvas.dispatchEvent(pe('pointermove', 22, false, { x: playPoint.x + 80, y: playPoint.y }, 1));
+        return si.snapshot().tiltX;
+      },
+      { marginPoint, playPoint }
+    );
+    expect(Math.abs(afterThumb)).toBeLessThan(0.05);
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    await page.evaluate(() => {
+      document.getElementById('game').dispatchEvent(
+        new PointerEvent('pointerup', { bubbles: true, pointerId: 22, pointerType: 'touch', isPrimary: false, clientX: 300, clientY: 430 })
+      );
+    });
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+
+    // Synthetic multi-touch: pointer A owns the tilt; pointer B down/move/up is ignored (first finger hijack attempt).
     const a = await worldToClient(page, 224, 430);
     const b = await worldToClient(page, 360, 430);
     const result = await page.evaluate(
@@ -343,6 +383,28 @@ test.describe('phone gameplay', () => {
     await page.keyboard.up('w');
     await expect.poll(async () => Math.abs((await snapshot(page)).tiltY)).toBeLessThan(0.05);
 
+    // Two held direction keys form a normalized diagonal; auto-repeat must not cancel the other key.
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('ArrowDown');
+    await expect.poll(async () => {
+      const s = await snapshot(page);
+      return Math.abs(s.tiltX - Math.SQRT1_2) < 0.05 && Math.abs(s.tiltY - Math.SQRT1_2) < 0.05;
+    }).toBe(true);
+    await page.evaluate(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', repeat: true, bubbles: true, cancelable: true }));
+    });
+    await expect.poll(async () => {
+      const s = await snapshot(page);
+      return Math.abs(s.tiltX - Math.SQRT1_2) < 0.05 && Math.abs(s.tiltY - Math.SQRT1_2) < 0.05;
+    }).toBe(true);
+    await page.keyboard.up('ArrowDown');
+    await expect.poll(async () => {
+      const s = await snapshot(page);
+      return s.tiltX > 0.85 && Math.abs(s.tiltY) < 0.05;
+    }).toBe(true);
+    await page.keyboard.up('ArrowRight');
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+
     // Held/repeat events must not machine-gun pause, mute or toggle overlays.
     const repeated = await page.evaluate(() => {
       const before = window.__shakeIt.snapshot();
@@ -381,6 +443,8 @@ test.describe('phone gameplay', () => {
       return { prevented: event.defaultPrevented, active: document.activeElement && document.activeElement.id };
     });
     expect(repeatTab).toEqual({ prevented: true, active: 'btn-restart' });
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('recenter')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('#btn-sound')).toBeFocused();
     await page.keyboard.press('Tab');
@@ -524,6 +588,8 @@ test.describe('phone gameplay', () => {
     await expect(page.getByTestId('over-best')).toHaveText('1');
     await expect(page.getByTestId('over-biggest')).toHaveText('Strawberry');
     await expect(page.getByTestId('over-batches')).toHaveText('1');
+    await expect(page.locator('.result-extra')).toContainText('1 batch');
+    await expect(page.locator('.result-extra')).not.toContainText('1 batches');
     await expect(page.getByTestId('over-time')).toHaveText(duration);
     await expect(page.locator('#new-best')).toBeVisible();
     await expect(page.getByTestId('again')).toBeFocused();
@@ -633,6 +699,7 @@ test.describe('phone gameplay', () => {
 
     await expect(page.locator('#danger')).toBeVisible();
     await expect(page.locator('#danger .danger-label')).toHaveText('Clear the line!');
+    await expect(page.locator('#alert')).toHaveText('Clear the line! Fruit is above the rot line.');
     await expect(page.locator('#danger-time')).toHaveText(/^\d\.\ds$/);
     await expect(page.locator('#hint')).toHaveClass(/is-hidden/);
 
@@ -664,6 +731,7 @@ test.describe('phone gameplay', () => {
     await expect(page.getByTestId('over-batches')).toHaveText('1');
     await expect(page.locator('#new-best')).toBeHidden();
     await expect(page.locator('#danger')).toBeHidden();
+    await expect(page.locator('#alert')).toHaveText('');
     const snap = await snapshot(page);
     expect(snap.status).toBe('over');
     expect(snap.overfillTimer).toBe(2.5);
@@ -772,6 +840,46 @@ test.describe('phone gameplay', () => {
     // Returning to the calibrated hold levels out again.
     await fire(4, 62);
     await expect.poll(async () => Math.abs((await snapshot(page)).tiltY)).toBeLessThan(0.05);
+    await expect(page.locator('#hint-touch')).toHaveText(/Tip your phone to tumble/);
+
+    // R recenters: it re-zeros the hold at the current pose and announces the change.
+    await fire(40, 62);
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    await page.keyboard.press('r');
+    await expect(page.locator('#live')).toContainText('Tilt recentered');
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+    // The next orientation event becomes the new neutral baseline at the current pose.
+    await fire(40, 62);
+    await waitFrames(page, 6);
+    snap = await snapshot(page);
+    expect(Math.abs(snap.tiltX)).toBeLessThan(0.05);
+    await fire(76, 62);
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    // Sensor input expires after ~900 ms without events, avoiding a stuck tilt if events stop.
+    await page.waitForTimeout(1000);
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+    expect(errors).toEqual([]);
+  });
+
+  test('denied motion permission silently falls back to drag tilt and shows the drag hint', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => {
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        Object.defineProperty(DeviceOrientationEvent, 'requestPermission', {
+          configurable: true,
+          value: () => Promise.resolve('denied')
+        });
+      }
+    });
+    await openDebug(page, { seed: 'e2e-sensor-denied' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    await expect(page.locator('#hint-touch')).toHaveText('Drag to tilt the crate');
+    await dragTilt(page, 90, 0, { release: false });
+    await expect.poll(async () => (await snapshot(page)).tiltX).toBeGreaterThan(0.85);
+    await page.mouse.up();
+    await expect.poll(async () => Math.abs((await snapshot(page)).tiltX)).toBeLessThan(0.05);
+    expect((await snapshot(page)).status).toBe('playing');
     expect(errors).toEqual([]);
   });
 });

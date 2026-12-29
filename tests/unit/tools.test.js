@@ -112,6 +112,10 @@ test('serve CLI validates options and missing values', async () => {
 });
 
 test('simulate CLI runs real seeded games, rejects bad input and produces deterministic JSON', async () => {
+  const help = await runCli(['tools/simulate.mjs', '--help']);
+  assert.equal(help.code, 0);
+  assert.match(help.stdout, /Shake It simulator/);
+  assert.match(help.stdout, /Usage: node tools\/simulate\.mjs/);
   const ok = await runCli(['tools/simulate.mjs', '--games', '1', '--seed', 'unit']);
   assert.equal(ok.code, 0, ok.stderr);
   assert.match(ok.stdout, /games 1 .*finished 1\/1 .*failures 0/);
@@ -144,6 +148,10 @@ test('simulate CLI runs real seeded games, rejects bad input and produces determ
 });
 
 test('replay CLI verifies the committed fixture and rejects malformed fixtures/options', async () => {
+  const help = await runCli(['tools/replay.mjs', '--help']);
+  assert.equal(help.code, 0);
+  assert.match(help.stdout, /Shake It replay tool/);
+  assert.doesNotMatch(help.stdout, /--bot-seed/);
   const pass = await runCli(['tools/replay.mjs', '--fixture', 'tests/fixtures/smoke-replay.json']);
   assert.equal(pass.code, 0, pass.stderr);
   assert.match(pass.stdout, /replay: PASS tests\/fixtures\/smoke-replay\.json/);

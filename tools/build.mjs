@@ -79,6 +79,7 @@ export function checkModuleManifest(actualFiles, order = JS_ORDER) {
 export function validateCss(css) {
   if (/<\/style/i.test(css)) throw new Error('build: styles.css contains </style>');
   if (/@import\s+/i.test(css)) throw new Error('build: output must not use CSS @import');
+  if (/image-set\s*\(/i.test(css)) throw new Error('build: CSS must not use image-set() to load resources');
   const urlRe = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi;
   let match;
   while ((match = urlRe.exec(css))) {
@@ -90,6 +91,40 @@ export function validateCss(css) {
   return css;
 }
 
+/** Extract start tags from HTML while respecting quoted attribute values (so `>` inside quotes is safe). */
+export function extractTemplateTags(html) {
+  const tags = [];
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf('<', i);
+    if (lt === -1) break;
+    if (html.startsWith('<!--', lt)) {
+      const close = html.indexOf('-->', lt + 4);
+      i = close === -1 ? html.length : close + 3;
+      continue;
+    }
+    if (!/[a-zA-Z]/.test(html[lt + 1] || '')) {
+      i = lt + 1;
+      continue;
+    }
+    let j = lt + 1;
+    let quote = null;
+    for (; j < html.length; j++) {
+      const ch = html[j];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        break;
+      }
+    }
+    tags.push(html.slice(lt, Math.min(j + 1, html.length)));
+    i = j + 1;
+  }
+  return tags;
+}
+
 /** Validate the HTML shell before styles/scripts are inlined. */
 export function validateTemplateHtml(template) {
   // The build injects exactly one <style> and one <script>; raw markup in the template is not allowed.
@@ -99,10 +134,10 @@ export function validateTemplateHtml(template) {
   if (/<meta\b[^>]*\bhttp-equiv\s*=\s*["']?refresh\b/i.test(template)) {
     throw new Error('build: template must not contain a meta refresh redirect');
   }
-  const tagRe = /<[a-zA-Z][^>]*>/g;
-  let match;
-  while ((match = tagRe.exec(template))) {
-    const tag = match[0];
+  for (const tag of extractTemplateTags(template)) {
+    if (/^<meta\b/i.test(tag) && /\bhttp-equiv\s*=\s*["']?refresh\b/i.test(tag)) {
+      throw new Error('build: template must not contain a meta refresh redirect');
+    }
     if (/(?:^|\s)(?:src|srcset|poster|data|action|formaction|background)\s*=/i.test(tag)) {
       throw new Error(`build: template must not reference external resources (${tag.slice(0, 80)})`);
     }
