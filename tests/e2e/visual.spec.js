@@ -565,6 +565,18 @@ test.describe('320x568 small phone layout', () => {
     expect(hintClear.hintTop).toBeGreaterThanOrEqual(hintClear.beamBottom + 4);
     await playDemoBoard(page);
     expect((await snapshot(page)).status).toBe('playing');
+    const dumpLabelFit = await page.evaluate(() => {
+      const label = document.getElementById('next-label');
+      return {
+        text: label.textContent,
+        scroll: label.scrollWidth,
+        client: label.clientWidth,
+        actionable: document.getElementById('next-card').classList.contains('is-actionable')
+      };
+    });
+    expect(dumpLabelFit.actionable).toBe(true);
+    expect(dumpLabelFit.text).toBe('Dump early');
+    expect(dumpLabelFit.scroll, 'Dump early fits at 320px without ellipsis').toBeLessThanOrEqual(dumpLabelFit.client);
     await expectNoHorizontalOverflow(page);
     await page.screenshot({ path: shot('small-play.png'), animations: 'disabled' });
     expect(blockedRequests(page)).toEqual([]);

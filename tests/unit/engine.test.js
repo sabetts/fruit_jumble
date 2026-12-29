@@ -1525,9 +1525,14 @@ test('overfill during a boss wave ends the run as overfill, not a boss failure',
   assertSane(state);
 });
 
-test('debug-added fuse fruit annihilates physically but is outside wave counters; addBossFruit validates input', () => {
+test('debug-added fuse fruit annihilates physically while counted waves still track their own pairs; addBossFruit validates input', () => {
   assert.throws(() => engine.addBossFruit(playing('boss-add-bad'), Number.NaN, 500), /finite/);
   assert.throws(() => engine.addBossFruit(playing('boss-add-bad'), 200, Infinity), /finite/);
+  const massState = playing('boss-mass');
+  const normal = place(massState, 0, 100, 600);
+  assert.equal(normal.mass, tiers.LIST[0].r * tiers.LIST[0].r, 'ordinary fruit mass is r²');
+  const heavy = engine.addBossFruit(massState, 250, 500);
+  assert.equal(heavy.mass, tiers.LIST[CONFIG.BOSS_TIER].r * tiers.LIST[CONFIG.BOSS_TIER].r * CONFIG.BOSS_MASS_SCALE, 'fuse fruit mass is BOSS_MASS_SCALE × r²');
   const state = playing('boss-add-physics');
   const r = tiers.LIST[CONFIG.BOSS_TIER].r;
   // One fuse fruit drops from just above the other, so natural gravity brings them together.

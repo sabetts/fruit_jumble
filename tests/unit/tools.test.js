@@ -221,12 +221,16 @@ test('probe CLI prints help, validates options and diagnoses a short run', async
   const tooShort = await runCli(['tools/probe.mjs', '--seed', 'unit-probe', '--max-time', '0.5']);
   assert.notEqual(tooShort.code, 0, 'unfinished probe exits non-zero');
   assert.match(tooShort.stdout, /probe unit-probe: playing/);
+  assert.match(tooShort.stdout, /bossRemaining=\d+/);
   assert.match(tooShort.stdout, /did not finish/);
 
   const json = await runCli(['tools/probe.mjs', '--seed', 'unit-probe', '--max-time', '1', '--json']);
+  const jsonAgain = await runCli(['tools/probe.mjs', '--seed', 'unit-probe', '--max-time', '1', '--json']);
+  assert.equal(json.stdout, jsonAgain.stdout, 'probe JSON is deterministic');
   const parsed = JSON.parse(json.stdout);
   assert.equal(parsed.seed, 'unit-probe');
   assert.equal(parsed.bot, 'tumble-v3');
   assert.equal(parsed.summary.status, 'playing');
+  assert.equal(parsed.summary.bossRemaining, 0);
   assert.ok(Array.isArray(parsed.problems));
 });

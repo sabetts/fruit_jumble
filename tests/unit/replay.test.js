@@ -179,6 +179,8 @@ test('runtime sanity checks catch a transient mid-run corruption even when the f
   assert.match(checkStateSanity(badBossSpawn).join(' '), /boss spawn spec must have zero velocity\/spin/);
   badBossSpawn.spawnQueue = [{ tier: 3, x: -50, y: 400, vx: 0, vy: 0, spin: 0, boss: true }];
   assert.match(checkStateSanity(badBossSpawn).join(' '), /spawn spec x out of bounds/);
+  badBossSpawn.spawnQueue = [{ tier: 0, x: 200, vx: 0, vy: 200, spin: 0, boss: 'yes' }];
+  assert.match(checkStateSanity(badBossSpawn).join(' '), /spawn spec has invalid boss flag/);
 
   const badBossFlags = structuredClone(run.state);
   badBossFlags.bodies = [{ ...base, id: 1, boss: 'yes' }];
@@ -200,6 +202,14 @@ test('runtime sanity checks catch a transient mid-run corruption even when the f
   const badBossActive = structuredClone(run.state);
   badBossActive.bossActive = 'true';
   assert.match(checkStateSanity(badBossActive).join(' '), /bossActive is not a boolean/);
+  const badBossTotal = structuredClone(run.state);
+  badBossTotal.bossRound = 2;
+  badBossTotal.bossTotal = 2;
+  badBossTotal.bossRemaining = 2;
+  badBossTotal.bossActive = true;
+  badBossTotal.bossTimeLimit = engine.bossTimeForCount(2);
+  badBossTotal.bossTimer = 10;
+  assert.match(checkStateSanity(badBossTotal).join(' '), /bossTotal does not match bossRound/);
 
   const scaledBoss = structuredClone(run.state);
   scaledBoss.bossRound = 2;

@@ -171,7 +171,9 @@
       badgeText: null,
       nextClassKey: null,
       status: null,
-      nextAria: null
+      nextAria: null,
+      nextDisabled: null,
+      nextTitle: null
     };
     let lastDangerVisible = null;
     let lastDangerTransform = null;
@@ -290,7 +292,7 @@
         nextLabel = 'Boss';
         nextText = remainingBoss.toFixed(1) + 's';
         badgeText = state.bossRemaining + ' left';
-        nextAria = `Boss wave ${state.bossRound}: ${state.bossRemaining} fuse fruit left, ${Math.ceil(remainingBoss)} seconds`;
+        nextAria = `Boss wave ${state.bossRound}: ${state.bossRemaining} fuse fruit left, ${Math.ceil(remainingBoss)} seconds. Touch two fuse fruit together to blow them up.`;
       } else {
         const remaining = Math.max(0, state.nextBatchTimer);
         nextText = remaining.toFixed(1) + 's';
@@ -332,14 +334,22 @@
           el.nextCard.setAttribute('aria-label', nextAria);
           lastUi.nextAria = nextAria;
         }
-        el.nextCard.setAttribute('aria-disabled', actionable ? 'false' : 'true');
-        el.nextCard.title = actionable
+        const nextDisabled = actionable ? 'false' : 'true';
+        if (force || lastUi.nextDisabled !== nextDisabled) {
+          el.nextCard.setAttribute('aria-disabled', nextDisabled);
+          lastUi.nextDisabled = nextDisabled;
+        }
+        const nextTitle = actionable
           ? nextIsBoss
             ? 'Start the boss wave now (Space)'
             : 'Dump the next batch now (Space)'
           : spawning
             ? 'Batch still landing \u2014 dump unlocks when it finishes'
             : '';
+        if (force || lastUi.nextTitle !== nextTitle) {
+          el.nextCard.title = nextTitle;
+          lastUi.nextTitle = nextTitle;
+        }
       }
       if (force || lastUi.status !== state.status) {
         syncBodyStatus();
@@ -373,7 +383,8 @@
         lastBossVisible = show;
       }
       if (!show) {
-        lastBossMilestone = 0;
+        // Keep milestone state across a pause; reset only when the wave is gone or the run is over.
+        if (!state || !state.bossActive || state.status === 'over') lastBossMilestone = 0;
         return;
       }
       if (state.bossTimer <= 10 && lastBossMilestone !== 10 && lastBossMilestone !== 5) {
@@ -557,6 +568,8 @@
       lastHintVisible = null;
       el.danger.hidden = true;
       el.boss.hidden = true;
+      if (el.live) el.live.textContent = '';
+      if (el.alert) el.alert.textContent = '';
       lastFrame = 0;
       renderDirty = true;
 

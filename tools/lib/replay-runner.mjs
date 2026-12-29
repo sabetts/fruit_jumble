@@ -30,6 +30,7 @@ export function summarize(state) {
     score: state.score,
     batches: state.batches,
     bossRound: state.bossRound,
+    bossRemaining: state.bossRemaining,
     merges: state.merges,
     maxTier: state.maxTier,
     maxTierName: tiers.LIST[state.maxTier].name,
@@ -400,7 +401,11 @@ export function checkStateSanity(state) {
       for (const key of ['x', 'vx', 'vy', 'spin']) {
         if (!Number.isFinite(spec[key])) problems.push(`spawn spec has non-finite ${key}`);
       }
-      if (spec.boss) {
+      if (spec.boss !== undefined && typeof spec.boss !== 'boolean') {
+        problems.push('spawn spec has invalid boss flag');
+        continue;
+      }
+      if (spec.boss === true) {
         if (spec.tier !== CONFIG.BOSS_TIER) problems.push('boss spawn spec has wrong tier');
         if (spec.vx !== 0 || spec.vy !== 0 || spec.spin !== 0) problems.push('boss spawn spec must have zero velocity/spin');
         const ext = engine.tierExtents(CONFIG.BOSS_TIER, 0);
@@ -443,6 +448,9 @@ export function checkStateSanity(state) {
   if (!Number.isInteger(state.bossRound) || state.bossRound < 0) problems.push('bossRound out of range');
   if (typeof state.bossActive !== 'boolean') problems.push('bossActive is not a boolean');
   if (!Number.isInteger(state.bossTotal) || state.bossTotal < 0) problems.push('bossTotal out of range');
+  else if (Number.isInteger(state.bossRound) && state.bossRound > 0 && state.bossTotal !== engine.bossCountFor(state.bossRound)) {
+    problems.push('bossTotal does not match bossRound');
+  }
   if (!Number.isInteger(state.bossRemaining) || state.bossRemaining < 0 || state.bossRemaining > state.bossTotal) {
     problems.push('bossRemaining out of range');
   }

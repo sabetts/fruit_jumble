@@ -1035,6 +1035,7 @@ test.describe('phone gameplay', () => {
     await expect(page.getByTestId('next-label')).toHaveText('Boss');
     await expect(page.getByTestId('batch-num')).toHaveText('2 left');
     await expect(page.locator('#boss .boss-hint')).toHaveText('Touch two fuse fruit together to blow them up!');
+    await expect(page.getByTestId('next-card')).toHaveAttribute('aria-label', /Touch two fuse fruit together to blow them up/);
     // Danger and boss pills share the top stack without overlapping when both are live.
     await page.evaluate(() => window.__fruitJumble.setOverfill(1.2));
     await waitFrames(page, 2);
@@ -1059,6 +1060,15 @@ test.describe('phone gameplay', () => {
     expect(snap.status).toBe('playing');
     expect(snap.bossTimer).toBeLessThanOrEqual(10);
     await expect(page.locator('#live')).toContainText('10 seconds left');
+    // Pausing and resuming does not re-announce an already-heard milestone.
+    await page.locator('#btn-menu').click();
+    await expect(page.locator('#card-menu')).toBeVisible();
+    await page.evaluate(() => {
+      document.getElementById('live').textContent = '';
+    });
+    await page.getByTestId('resume').click();
+    await waitFrames(page, 2);
+    await expect(page.locator('#live')).not.toContainText('10 seconds left');
     snap = await debugStep(page, 4.8);
     expect(snap.bossTimer).toBeLessThanOrEqual(5);
     await expect(page.locator('#live')).toContainText('5 seconds left');
