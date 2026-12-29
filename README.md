@@ -61,6 +61,16 @@ Mobile browsers only expose motion sensors in a secure context, so for physical-
 
 `npm install` is only needed for development and tests (`@playwright/test` is the only dependency). The game itself has zero runtime dependencies and makes zero network requests.
 
+### Deploying to GitHub Pages
+
+`.github/workflows/pages.yml` builds and deploys the game on every push to `main` or `master` (and can be run manually from the Actions tab):
+
+1. Push this repository to GitHub.
+2. In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
+3. Push to `main`/`master` or run **Deploy to GitHub Pages** from the **Actions** tab. The workflow verifies the committed `index.html` is fresh, runs the unit tests, uploads the single-file game (plus `.nojekyll`) and deploys it to `https://<user>.github.io/<repo>/`.
+
+Pull requests trigger the build/check/test job only — deploys are skipped for PRs. E2E tests are not run in CI (no browser install step).
+
 ## Features
 
 - **Three ways to tilt** — phone orientation (permission prompt handled before batch 1 starts, neutral-hold calibration on Play/Resume/Recenter, 900 ms stale-sensor timeout, denied/no-sensor fallback), press-and-drag virtual tilt (one active drag owns it; releasing returns to live sensor tilt or neutral; a thumb resting in the bottom margin cannot tilt or block a second finger from dragging), and keyboard arrows/WASD (combinations form diagonals, auto-repeat never cancels another held key). Menu **Recenter tilt** or `R` re-zeros the hold; the hint switches to “Drag to tilt the crate” when motion is unavailable.
