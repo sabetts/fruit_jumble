@@ -412,7 +412,7 @@ test.describe('390x844 phone screenshots', () => {
     await openDebug(page, { seed: 'visual-danger' });
     await hideDebugPanel(page);
     await startPlaying(page);
-    // Freeze after the demo so the screenshot/assertions cannot race the real 2.5 s timer;
+    // Freeze after the demo so the screenshot/assertions cannot race the real 5 s timer;
     // the real timer is resumed below and separately covered by the gameplay spec.
     await page.evaluate(() => {
       const fj = window.__fruitJumble;
@@ -427,10 +427,10 @@ test.describe('390x844 phone screenshots', () => {
     expect(snap.status).toBe('playing');
     expect(snap.frozen).toBe(true);
     expect(snap.overfillTimer).toBeGreaterThan(0.2);
-    expect(snap.overfillRemaining).toBeGreaterThan(2.2);
+    expect(snap.overfillRemaining).toBeGreaterThan(4.5);
     await page.screenshot({ path: shot('phone-danger.png'), animations: 'disabled' });
     await page.evaluate(() => window.__fruitJumble.freeze(false));
-    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over', { timeout: 6000 });
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over', { timeout: 9000 });
     expect(blockedRequests(page)).toEqual([]);
     expect(errors).toEqual([]);
   });

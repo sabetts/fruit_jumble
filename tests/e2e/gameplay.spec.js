@@ -763,7 +763,7 @@ test.describe('phone gameplay', () => {
     expect(thresholds.cleared.hidden).toBe(true);
 
     // The timer is real: the overlay appears only after the remaining grace elapses.
-    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over', { timeout: 6000 });
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over', { timeout: 9000 });
     await expect(page.locator('#card-over')).toBeVisible();
     await expect(page.getByTestId('over-biggest')).toHaveText('Dragon fruit');
     await expect(page.getByTestId('over-score')).toHaveText('0');
@@ -773,8 +773,8 @@ test.describe('phone gameplay', () => {
     await expect(page.locator('#alert')).toHaveText('');
     const snap = await snapshot(page);
     expect(snap.status).toBe('over');
-    expect(snap.overfillTimer).toBe(2.5);
-    expect(snap.time).toBeGreaterThan(2.5);
+    expect(snap.overfillTimer).toBe(5);
+    expect(snap.time).toBeGreaterThan(5);
     await expect(page.getByTestId('over-time')).toHaveText(formatClock(snap.time));
     expect(errors).toEqual([]);
   });

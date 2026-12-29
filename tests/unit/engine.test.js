@@ -905,12 +905,12 @@ test('overfill timer starts for countable fruit above the rim and ends the game 
   assert.deepEqual(engine.run(state, 1.0), []);
   assert.ok(Math.abs(state.overfillTimer - 1.0) < 0.02, `timer after 1s was ${state.overfillTimer}`);
   assert.equal(state.status, 'playing');
-  const events = engine.run(state, 1.6);
+  const events = engine.run(state, CONFIG.OVERFILL_GRACE - 1.0 + 0.1);
   assert.equal(state.status, 'over');
   assert.equal(state.overfillTimer, CONFIG.OVERFILL_GRACE);
   assert.deepEqual(events.map((e) => e.type), ['gameover']);
   assert.equal(events[0].score, 0);
-  assert.ok(Math.abs(state.overTime - 2.5) < 0.03, `gameover at ${state.overTime}`);
+  assert.ok(Math.abs(state.overTime - CONFIG.OVERFILL_GRACE) < 0.03, `gameover at ${state.overTime}`);
   const frozen = JSON.stringify(state);
   assert.deepEqual(engine.run(state, 2), []);
   assert.deepEqual(engine.step(state, FIXED_DT), []);
@@ -1045,7 +1045,7 @@ test('pausing freezes the overfill timer and resumes where it left off', () => {
   assert.equal(state.overfillTimer, timerBefore);
   assert.equal(state.status, 'paused');
   assert.ok(engine.resume(state));
-  engine.run(state, 1.6);
+  engine.run(state, CONFIG.OVERFILL_GRACE - timerBefore + 0.1);
   assert.equal(state.status, 'over');
 });
 
@@ -1080,7 +1080,7 @@ test('the overfill grace expires at exactly OVERFILL_GRACE simulated seconds', (
   const state = playing('exact-grace');
   placeTower(state, tiers.MAX_TIER, 3);
   const events = engine.run(state, CONFIG.OVERFILL_GRACE);
-  assert.equal(state.status, 'over', 'run(state, 2.5) must end the game, not stop one step short');
+  assert.equal(state.status, 'over', 'run(state, OVERFILL_GRACE) must end the game, not stop one step short');
   assert.deepEqual(events.map((e) => e.type), ['gameover']);
   assert.equal(state.overfillTimer, CONFIG.OVERFILL_GRACE);
   assert.ok(Math.abs(state.overTime - CONFIG.OVERFILL_GRACE) < 1e-6, `overTime was ${state.overTime}`);

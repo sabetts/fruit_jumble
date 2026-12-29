@@ -2220,18 +2220,98 @@
       "step": 27870,
       "tiltX": -0.966,
       "tiltY": 0.259
+    },
+    {
+      "step": 27960,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28020,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28080,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28110,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 28140,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28170,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28200,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28230,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28290,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28380,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28410,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28440,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28470,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 28500,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28710,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 28740,
+      "tiltX": 0.966,
+      "tiltY": 0.259
     }
   ],
   "expected": {
     "status": "over",
-    "steps": 27948,
-    "score": 3911,
-    "batches": 38,
-    "bossRound": 7,
-    "merges": 348,
+    "steps": 28759,
+    "score": 4089,
+    "batches": 40,
+    "bossRound": 8,
+    "merges": 360,
     "maxTier": 9,
     "overReason": "overfill",
-    "time": 232.9,
-    "stateHash": "cyrb53:1fea56b3d11221"
+    "time": 239.6583,
+    "stateHash": "cyrb53:12c75b9ca1cbdb"
   }
 }

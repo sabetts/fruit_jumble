@@ -146,3 +146,13 @@ After the above fixes, two independent read-only reviewers re-checked commit `86
 - E2E is Chromium-only and CI runs unit/build checks only; Playwright is run locally or in a browser-equipped job.
 - Successful replay `--seed`/`--write-fixture` CLI paths are exercised by unit tests/library coverage; the CLI smoke test covers verification and invalid-write refusal.
 - Boss waves are intentionally tuned so a deterministic bot clears most but not all waves (2/25 boss-timeout endings); real-player difficulty may vary with grip and batch crowding.
+
+
+## Post-Round-3 tuning — rot-line grace extended to 5 seconds
+
+User-requested rule tuning: `OVERFILL_GRACE` was extended from 2.5 s (300 fixed steps) to **5 s (600 fixed steps)**. The danger pill/line countdown now starts at 5.0 s, the menu Rot line legend and copy say 5 seconds, and all rules/tests/docs were updated. Engine/bot logic is otherwise unchanged.
+
+- **Tests:** `npm test` — **89/89 unit tests + 31/31 Playwright tests pass**; engine grace tests are parameterised on `CONFIG.OVERFILL_GRACE`, E2E danger/overfill timers use the 5 s grace and real-wait timeouts were widened accordingly; screenshots regenerated (menu cue/legend and danger countdown reflect 5 s).
+- **Fixture:** regenerated because the grace change alters overfill outcomes: `over` (`overReason=overfill`), steps 28,759, time 239.6583 s, batches 40, boss 8 waves, merges 360, score 4,089, top Pear, 38 bodies, 459 tilt actions, `stateHash=cyrb53:12c75b9ca1cbdb`.
+- **Simulator (`--games 25 --seed review`, `tumble-v3`):** **25/25 finished, 0 failures**, time median 288.7 s (167.7–359.9), score median 4,628 (2,045–6,669), batches median 45 (25–60), boss waves median 9 (5–12), merges median 422 (192–583), top tiers Pear 12 / Pineapple 10 / Apple 3, endings overfill 21 / boss 4.
+- **Deferred:** unchanged from earlier rounds (physical-device checks, Chromium-only E2E, manual real-phone balance).

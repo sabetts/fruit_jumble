@@ -4,7 +4,7 @@ This is the authoritative rules reference for Fruit Jumble. Numeric constants be
 
 ## Summary
 
-Single-player endless score attack. A big batch of fruit is thrown into a closed wooden crate. You tip your phone (or drag / use arrow keys) to tilt gravity and tumble the fruit together. Two fruit of the same tier pop into one fruit of the next tier. Batches keep arriving on a countdown — or early if you dump the next batch yourself — and every fifth batch is a boss wave of fuse fruit that must be jostled together and annihilated before a timer runs out. The run ends when countable fruit stays above the **rot line** for 2.5 seconds, or when a boss wave times out.
+Single-player endless score attack. A big batch of fruit is thrown into a closed wooden crate. You tip your phone (or drag / use arrow keys) to tilt gravity and tumble the fruit together. Two fruit of the same tier pop into one fruit of the next tier. Batches keep arriving on a countdown — or early if you dump the next batch yourself — and every fifth batch is a boss wave of fuse fruit that must be jostled together and annihilated before a timer runs out. The run ends when countable fruit stays above the **rot line** for 5 seconds, or when a boss wave times out.
 
 ## Fruit ladder
 
@@ -75,7 +75,7 @@ Single-player endless score attack. A big batch of fruit is thrown into a closed
 | `MERGE_BLAST_REACH` | 60 units | Base extra radial reach beyond touching; actual reach adds `0.85 * newRadius` |
 | `MERGE_BLAST_IMPULSE` | 230 units/s | Base outward shove applied by a merge shockwave |
 | `ENTER_FALLBACK` | 1.0 s | Incoming grace timeout |
-| `OVERFILL_GRACE` | 2.5 s | How long countable fruit may stay above the rot line (exactly 300 fixed steps) |
+| `OVERFILL_GRACE` | 5 s | How long countable fruit may stay above the rot line (exactly 600 fixed steps) |
 | `MAX_FRAME_DT` / `MAX_FRAME_STEPS` | 0.1 s / 12 | Realtime frame catch-up cap (the browser loop passes raw rAF delta and lets the engine clamp) |
 | `DANGER_VISIBLE_AFTER` (UI) | 0.1 s | Presentation debounce for the danger pill / red pulse; the engine timer starts immediately |
 
@@ -216,7 +216,7 @@ Boss timer expiry (see Boss waves) is checked before the rot-line check; if it t
 
 - If at least one body is overfull, `overfillTimer += FIXED_DT`.
 - If none is overfull, `overfillTimer = 0`.
-- When `overfillTimer + 1e-9 >= 2.5`, it is pinned to 2.5, status becomes `over`, `overReason = 'overfill'`, `overTime` records the game time, the accumulator clears, and exactly one `gameover` event is emitted: `{ type: 'gameover', reason: 'overfill', score, time }`. The epsilon makes the grace period exactly 300 steps (2.5 s), so `run(state, 2.5)` from the first overfull step ends the game.
+- When `overfillTimer + 1e-9 >= 5`, it is pinned to 5, status becomes `over`, `overReason = 'overfill'`, `overTime` records the game time, the accumulator clears, and exactly one `gameover` event is emitted: `{ type: 'gameover', reason: 'overfill', score, time }`. The epsilon makes the grace period exactly 600 steps (5 s), so `run(state, 5)` from the first overfull step ends the game.
 - While `status === 'over'`, `step` and `run` do nothing and return no events.
 
 Notes and edge cases:
