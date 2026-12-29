@@ -48,9 +48,12 @@
     BOSS_COUNT_STEP: 2,
     BOSS_MAX_COUNT: 12,
     BOSS_TIME_LIMIT: 20,
+    BOSS_TIME_PER_FRUIT: 1.5,
+    BOSS_MAX_TIME: 35,
     BOSS_PAIR_POINTS: 25,
     BOSS_CLEAR_BONUS: 50,
     BOSS_TIER: 3,
+    BOSS_MASS_SCALE: 20,
     BOSS_RING_RY: 150,
     BOSS_RING_PAD: 6,
     SPAWN_STAGGER: 0.085,
@@ -234,7 +237,7 @@
       vy: opts.vy || 0,
       angle: wrapAngle(opts.angle || 0),
       spin: clampSpin(opts.spin || 0),
-      mass: bodyMass(radius),
+      mass: opts.boss ? bodyMass(radius) * CONFIG.BOSS_MASS_SCALE : bodyMass(radius),
       boss: !!opts.boss,
       countable: opts.countable !== false,
       touched: false,
@@ -263,6 +266,11 @@
   function bossCountFor(round) {
     const r = Math.max(1, Math.floor(Number(round) || 1));
     return Math.min(CONFIG.BOSS_MAX_COUNT, CONFIG.BOSS_BASE_COUNT + (r - 1) * CONFIG.BOSS_COUNT_STEP);
+  }
+
+  function bossTimeForCount(count) {
+    const extra = Math.max(0, Math.floor(Number(count) || 0) - CONFIG.BOSS_BASE_COUNT);
+    return Math.min(CONFIG.BOSS_MAX_TIME, CONFIG.BOSS_TIME_LIMIT + extra * CONFIG.BOSS_TIME_PER_FRUIT);
   }
 
   /** Special fuse fruit spawn around an ellipse inside the safe crate area, all far apart. */
@@ -304,8 +312,9 @@
       state.bossActive = true;
       state.bossTotal = bossCount;
       state.bossRemaining = bossCount;
-      state.bossTimeLimit = CONFIG.BOSS_TIME_LIMIT;
-      state.bossTimer = CONFIG.BOSS_TIME_LIMIT;
+      const timeLimit = bossTimeForCount(bossCount);
+      state.bossTimeLimit = timeLimit;
+      state.bossTimer = timeLimit;
       state.spawnQueue = drawBossSpecs(bossCount);
       return { index: state.batches, count: bossCount, interval, boss: true, bossRound: state.bossRound };
     }
@@ -1041,6 +1050,7 @@
     batchIntervalFor,
     batchSizeFor,
     bossCountFor,
+    bossTimeForCount,
     forceNextBatch,
     requestEarlyDump,
     addFruit,

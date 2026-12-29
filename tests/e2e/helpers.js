@@ -132,25 +132,25 @@ export async function touchDragTilt(page, dx, dy, { steps = 6, release = true } 
 /** Build a deterministic, attractive mid-game board with real merges via the debug hook. */
 export async function playDemoBoard(page) {
   await page.evaluate(() => {
-    const si = window.__fruitJumble;
-    si.clearSpawns();
+    const fj = window.__fruitJumble;
+    fj.clearSpawns();
     const { WORLD } = window.FruitJumble.engine;
     const floor = WORLD.FLOOR_Y;
     // Two lime pairs merge into lemons (+6 each ... two merges), two cherry pairs into strawberries.
-    si.addFruit(3, 76, floor - 32);
-    si.addFruit(3, 140, floor - 32);
-    si.addFruit(3, 250, floor - 32);
-    si.addFruit(3, 314, floor - 32);
-    si.addFruit(0, 177, floor - 14);
-    si.addFruit(0, 205, floor - 14);
-    si.addFruit(0, 350, floor - 14);
-    si.addFruit(0, 378, floor - 14);
-    si.step(0.45);
+    fj.addFruit(3, 76, floor - 32);
+    fj.addFruit(3, 140, floor - 32);
+    fj.addFruit(3, 250, floor - 32);
+    fj.addFruit(3, 314, floor - 32);
+    fj.addFruit(0, 177, floor - 14);
+    fj.addFruit(0, 205, floor - 14);
+    fj.addFruit(0, 350, floor - 14);
+    fj.addFruit(0, 378, floor - 14);
+    fj.step(0.45);
     // A few bigger fruit tumbling in above the merged pile for colour and scale.
-    si.addFruit(5, 118, floor - 310);
-    si.addFruit(7, 332, floor - 340);
-    si.addFruit(2, 224, floor - 150);
-    si.step(0.9);
+    fj.addFruit(5, 118, floor - 310);
+    fj.addFruit(7, 332, floor - 340);
+    fj.addFruit(2, 224, floor - 150);
+    fj.step(0.9);
   });
   await waitFrames(page, 2);
 }

@@ -1192,7 +1192,9 @@ test('early dump skips the countdown only when playing, no boss wave, and no spa
   assert.deepEqual(engine.requestEarlyDump(ready), { type: 'reject', reason: 'not-playing' });
 
   const state = autoPlaying('dump');
+  const spawnTimerBeforeReject = state.nextBatchTimer;
   assert.deepEqual(engine.requestEarlyDump(state), { type: 'reject', reason: 'spawning' }, 'batch 1 is still dropping');
+  assert.equal(state.nextBatchTimer, spawnTimerBeforeReject, 'rejected dump leaves the countdown untouched');
   engine.run(state, 1.0);
   assert.equal(state.spawnQueue.length, 0);
   assert.equal(state.batches, 1);
@@ -1283,12 +1285,51 @@ test('every fifth batch is a boss wave with far-apart fuse fruit inside the safe
     assert.ok(boss.y + ext.minY >= WORLD.TOP_Y - 0.05);
     assert.ok(boss.x + ext.minX >= WORLD.LEFT - 0.05 && boss.x + ext.maxX <= WORLD.RIGHT + 0.05);
   }
-  // Boss waves scale 2, 4, 6, ... up to the cap.
+  // Boss waves scale 2, 4, 6, ... up to the cap, with a matching per-wave time limit.
   assert.equal(engine.bossCountFor(1), 2);
   assert.equal(engine.bossCountFor(2), 4);
   assert.equal(engine.bossCountFor(3), 6);
   assert.equal(engine.bossCountFor(999), CONFIG.BOSS_MAX_COUNT);
+  assert.equal(engine.bossTimeForCount(2), CONFIG.BOSS_TIME_LIMIT);
+  assert.equal(engine.bossTimeForCount(4), CONFIG.BOSS_TIME_LIMIT + 2 * CONFIG.BOSS_TIME_PER_FRUIT);
+  assert.equal(engine.bossTimeForCount(12), CONFIG.BOSS_MAX_TIME);
+  assert.equal(engine.bossTimeForCount(999), CONFIG.BOSS_MAX_TIME);
   assertSane(state);
+
+  // Scheduling every boss round (2..12 fuse fruit) draws no RNG and places every fuse fruit
+  // deterministically inside the safe area with clear spacing between neighbours.
+  for (let round = 1; round <= engine.CONFIG.BOSS_MAX_COUNT / CONFIG.BOSS_COUNT_STEP; round++) {
+    const s = engine.createGame({ seed: 'boss-layout-' + round });
+    engine.start(s);
+    s.spawnQueue = [];
+    s.spawnTimer = 0;
+    s.batches = (round + 1) * CONFIG.BOSS_EVERY_BATCHES - 1;
+    s.nextBatchTimer = 0.001;
+    s.bossRound = round - 1;
+    const rngBefore = s.rngState;
+    engine.step(s, 0.002);
+    assert.equal(s.rngState, rngBefore, `boss round ${round} must not draw RNG`);
+    assert.equal(s.bossRound, round);
+    assert.equal(s.bossTotal, engine.bossCountFor(round));
+    assert.equal(s.bossRemaining, s.bossTotal);
+    assert.equal(s.bossTimeLimit, engine.bossTimeForCount(s.bossTotal));
+    const first = s.bodies.find((b) => b.boss);
+    const specs = [first, ...s.spawnQueue];
+    assert.equal(specs.length, s.bossTotal);
+    const r2 = tiers.LIST[CONFIG.BOSS_TIER].r;
+    for (let i = 0; i < specs.length; i++) {
+      const sp = specs[i];
+      assert.equal(sp.boss, true);
+      assert.equal(sp.tier, CONFIG.BOSS_TIER);
+      assert.ok(sp.x >= WORLD.LEFT + r2 && sp.x <= WORLD.RIGHT - r2, 'boss x inside crate');
+      assert.ok(sp.y - r2 >= RIM && sp.y + r2 <= FLOOR, 'boss y below rot line and above floor');
+      for (let j = i + 1; j < specs.length; j++) {
+        const d = Math.hypot(specs[i].x - specs[j].x, specs[i].y - specs[j].y);
+        assert.ok(d > r2 * 2 + 1, `round ${round} fuse fruit ${i}/${j} are separated (${d.toFixed(1)})`);
+      }
+    }
+    assertSane(s);
+  }
 });
 
 test('two touching fuse fruit annihilate instead of merging; clearing the wave awards the bonus and resumes batches', () => {
@@ -1372,6 +1413,161 @@ test('a boss wave that is not cleared before the timer expires ends the run with
   assert.equal(JSON.stringify(state), frozen);
   assert.equal(engine.requestEarlyDump(state).type, 'reject');
   assertSane(state);
+});
+
+test('pausing freezes the boss timer and resuming continues it', () => {
+  const state = playing('boss-pause');
+  state.batches = 5;
+  state.bossRound = 1;
+  state.bossActive = true;
+  state.bossTotal = 2;
+  state.bossRemaining = 2;
+  state.bossTimeLimit = engine.bossTimeForCount(2);
+  state.bossTimer = 12;
+  engine.pause(state);
+  const frozen = JSON.stringify(state);
+  assert.deepEqual(engine.run(state, 5), []);
+  assert.equal(JSON.stringify(state), frozen);
+  assert.equal(state.bossTimer, 12);
+  engine.resume(state);
+  engine.run(state, 1);
+  assert.ok(Math.abs(state.bossTimer - 11) < 1e-9);
+  assert.equal(state.status, 'playing');
+  assertSane(state);
+});
+
+test('four fuse fruit can annihilate as two pairs on the same step, and a same-step pair beats expiry', () => {
+  const r = tiers.LIST[CONFIG.BOSS_TIER].r;
+  const state = playing('boss-two-pairs');
+  state.batches = 10;
+  state.bossRound = 2;
+  state.bossActive = true;
+  state.bossTotal = 4;
+  state.bossRemaining = 4;
+  state.bossTimeLimit = engine.bossTimeForCount(4);
+  state.bossTimer = 10;
+  state.batchInterval = 8;
+  const x0 = 110;
+  for (const x of [x0, x0 + 2 * r, 260, 260 + 2 * r]) {
+    engine.addBossFruit(state, x, FLOOR - r);
+  }
+  assert.equal(state.bodies.length, 4);
+  const events = engine.step(state, FIXED_DT);
+  assert.deepEqual(events.map((e) => e.type), ['annihilate', 'annihilate', 'boss-clear']);
+  assert.equal(state.bodies.length, 0);
+  assert.equal(state.bossRemaining, 0);
+  assert.equal(state.bossActive, false);
+  assert.equal(state.score, 2 * CONFIG.BOSS_PAIR_POINTS + CONFIG.BOSS_CLEAR_BONUS);
+  assert.equal(state.nextBatchTimer, state.batchInterval);
+  assertSane(state);
+
+  // A pair that touches on the exact step the boss timer would expire still clears the wave.
+  const lastStep = playing('boss-last-step');
+  lastStep.batches = 5;
+  lastStep.bossRound = 1;
+  lastStep.bossActive = true;
+  lastStep.bossTotal = 2;
+  lastStep.bossRemaining = 2;
+  lastStep.bossTimeLimit = engine.bossTimeForCount(2);
+  lastStep.bossTimer = FIXED_DT / 2;
+  const a = engine.addBossFruit(lastStep, 180, FLOOR - r);
+  const b = engine.addBossFruit(lastStep, 180 + 2 * r, FLOOR - r);
+  const evs = engine.step(lastStep, FIXED_DT);
+  assert.ok(evs.some((e) => e.type === 'annihilate' && e.bodyIds.includes(a.id) && e.bodyIds.includes(b.id)));
+  assert.ok(evs.some((e) => e.type === 'boss-clear'));
+  assert.equal(lastStep.status, 'playing');
+  assert.equal(lastStep.overReason, null);
+  assert.equal(lastStep.bossActive, false);
+  assertSane(lastStep);
+
+  // Without a clearing pair the same timer expiry ends the run with overReason 'boss'.
+  const expiry = playing('boss-expire-now');
+  expiry.batches = 5;
+  expiry.bossRound = 1;
+  expiry.bossActive = true;
+  expiry.bossTotal = 2;
+  expiry.bossRemaining = 2;
+  expiry.bossTimeLimit = engine.bossTimeForCount(2);
+  expiry.bossTimer = FIXED_DT / 2;
+  engine.addBossFruit(expiry, 180, FLOOR - r);
+  const expiryEvents = engine.step(expiry, FIXED_DT);
+  assert.ok(expiryEvents.some((e) => e.type === 'gameover' && e.reason === 'boss'));
+  assert.equal(expiry.status, 'over');
+  assert.equal(expiry.overReason, 'boss');
+  assert.equal(expiry.bossTimer, 0);
+  assertSane(expiry);
+});
+
+test('overfill during a boss wave ends the run as overfill, not a boss failure', () => {
+  const state = playing('boss-overfill');
+  state.batches = 5;
+  state.bossRound = 1;
+  state.bossActive = true;
+  state.bossTotal = 2;
+  state.bossRemaining = 2;
+  state.bossTimeLimit = engine.bossTimeForCount(2);
+  state.bossTimer = 15;
+  // A three-Dragon tower pokes above the rim and drives the rot timer while the boss runs.
+  placeTower(state, tiers.MAX_TIER, 3);
+  let events = [];
+  const steps = Math.ceil(CONFIG.OVERFILL_GRACE / FIXED_DT) + 2;
+  for (let i = 0; i < steps && state.status === 'playing'; i++) {
+    events = engine.step(state, FIXED_DT);
+  }
+  assert.equal(state.status, 'over');
+  assert.equal(state.overReason, 'overfill');
+  assert.ok(events.some((e) => e.type === 'gameover' && e.reason === 'overfill'));
+  assert.equal(state.bossActive, true, 'the unfinished boss wave state stays consistent for sanity');
+  assert.equal(state.bossRemaining, 2);
+  const frozen = JSON.stringify(state);
+  assert.deepEqual(engine.run(state, 2), []);
+  assert.equal(JSON.stringify(state), frozen);
+  assertSane(state);
+});
+
+test('debug-added fuse fruit annihilates physically but is outside wave counters; addBossFruit validates input', () => {
+  assert.throws(() => engine.addBossFruit(playing('boss-add-bad'), Number.NaN, 500), /finite/);
+  assert.throws(() => engine.addBossFruit(playing('boss-add-bad'), 200, Infinity), /finite/);
+  const state = playing('boss-add-physics');
+  const r = tiers.LIST[CONFIG.BOSS_TIER].r;
+  // One fuse fruit drops from just above the other, so natural gravity brings them together.
+  engine.addBossFruit(state, 170, FLOOR - r);
+  engine.addBossFruit(state, 170, FLOOR - 3 * r - 0.5);
+  assert.equal(state.bossActive, false);
+  assert.equal(state.bossRemaining, 0);
+  let annihilated = null;
+  for (let i = 0; i < 120 && !annihilated; i++) {
+    for (const ev of engine.step(state, FIXED_DT)) if (ev.type === 'annihilate') annihilated = ev;
+  }
+  assert.ok(annihilated, 'two added fuse fruit annihilate through natural contact');
+  assert.equal(state.score, CONFIG.BOSS_PAIR_POINTS);
+  assert.equal(state.merges, 0);
+  assert.equal(state.bodies.length, 0);
+  assert.equal(state.bossActive, false, 'no wave was active, so there is no clear bonus or wave state change');
+  assertSane(state);
+
+  // With an active wave, the same natural falling contact clears the wave and pays the bonus.
+  const wave = playing('boss-natural-clear');
+  wave.batches = 5;
+  wave.bossRound = 1;
+  wave.bossActive = true;
+  wave.bossTotal = 2;
+  wave.bossRemaining = 2;
+  wave.bossTimeLimit = engine.bossTimeForCount(2);
+  wave.bossTimer = 15;
+  wave.batchInterval = 8;
+  engine.addBossFruit(wave, 170, FLOOR - r);
+  engine.addBossFruit(wave, 170, FLOOR - 3 * r - 0.5);
+  let cleared = false;
+  for (let i = 0; i < 120 && !cleared; i++) {
+    for (const ev of engine.step(wave, FIXED_DT)) if (ev.type === 'boss-clear') cleared = true;
+  }
+  assert.equal(cleared, true, 'natural fuse-fruit contact clears an active wave');
+  assert.equal(wave.bossActive, false);
+  assert.equal(wave.bossRemaining, 0);
+  assert.equal(wave.score, CONFIG.BOSS_PAIR_POINTS + CONFIG.BOSS_CLEAR_BONUS);
+  assert.equal(wave.nextBatchTimer, wave.batchInterval);
+  assertSane(wave);
 });
 
 test('dense settled piles keep pair overlaps small and spin stops (solver regression)', () => {

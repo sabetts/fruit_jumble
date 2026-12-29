@@ -1206,6 +1206,25 @@
       drawFruit(ctx, tierIndex, rect.width / 2, rect.height / 2 + radius * 0.06, radius, 0);
     }
 
+    function drawBossPreview(previewCanvas) {
+      if (!previewCanvas) return;
+      const rect = previewCanvas.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) return;
+      const dpr = Math.min(global.devicePixelRatio || 1, 2.5);
+      const pw = Math.round(rect.width * dpr);
+      const ph = Math.round(rect.height * dpr);
+      if (previewCanvas.width !== pw || previewCanvas.height !== ph) {
+        previewCanvas.width = pw;
+        previewCanvas.height = ph;
+      }
+      const ctx = previewCanvas.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, pw, ph);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const radius = Math.min(rect.width, rect.height) * 0.36;
+      drawBossFruit(ctx, rect.width / 2, rect.height / 2 + radius * 0.06, radius, 0);
+    }
+
     function drawLadder(ladderCanvas) {
       if (!ladderCanvas) return;
       const rect = ladderCanvas.getBoundingClientRect();
@@ -1243,7 +1262,7 @@
       }
     }
 
-    return Object.freeze({ resize, render, drawPreview, drawLadder, clientToWorldX, drawFruit, getView: () => view });
+    return Object.freeze({ resize, render, drawPreview, drawBossPreview, drawLadder, clientToWorldX, drawFruit, getView: () => view });
   }
 
   FJ.render = Object.freeze({ createRenderer, drawFruit, DANGER_VISIBLE_AFTER, WORLD_BOTTOM_MARGIN });

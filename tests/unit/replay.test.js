@@ -14,7 +14,7 @@ import {
   validateFixtureSchema,
   checkStateSanity
 } from '../../tools/lib/replay-runner.mjs';
-import { CONFIG } from '../../tools/lib/load-engine.mjs';
+import { engine, CONFIG } from '../../tools/lib/load-engine.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const FIXTURE = path.join(ROOT, 'tests/fixtures/smoke-replay.json');
@@ -28,6 +28,8 @@ test('smoke replay fixture reproduces the exact final engine state', async () =>
   const check = verifyFixture(fixture);
   assert.equal(check.ok, true, JSON.stringify(check.mismatches));
   assert.equal(check.actual.status, 'over');
+  assert.equal(check.actual.overReason, fixture.expected.overReason);
+  assert.ok(fixture.expected.overReason === 'overfill' || fixture.expected.overReason === 'boss');
   assert.equal(check.actual.stateHash, fixture.expected.stateHash);
   assert.ok(check.actual.score > 100);
   assert.ok(check.actual.merges > 20);
@@ -64,12 +66,13 @@ test('replay verification catches a changed outcome', async () => {
 });
 
 test('fixture builder records a terminating deterministic game', () => {
-  const fixture = makeFixture('unit-fixture', { maxTime: 300 });
+  const fixture = makeFixture('unit-fixture', { maxTime: 600 });
   assert.equal(fixture.version, 1);
   assert.equal(fixture.seed, 'unit-fixture');
   assert.ok(fixture.actions.length > 10);
   assert.equal(fixture.expected.status, 'over');
-  assert.equal(fixture.maxSteps, Math.floor(300 / CONFIG.FIXED_DT));
+  assert.ok(fixture.expected.overReason === 'overfill' || fixture.expected.overReason === 'boss');
+  assert.equal(fixture.maxSteps, Math.floor(600 / CONFIG.FIXED_DT));
   const first = runActions(fixture);
   const second = runActions(fixture);
   assert.equal(hashState(first.state), hashState(second.state));
@@ -83,7 +86,7 @@ test('fixture builder refuses invalid or non-terminating runs', () => {
   assert.throws(() => makeFixture('x', { maxTime: -5 }), /maxTime must be/);
   assert.throws(() => makeFixture('x', { maxTime: Number.NaN }), /maxTime must be/);
   assert.throws(() => makeFixture('x', { maxTime: 0.5 }), /did not finish/);
-  assert.throws(() => makeFixture('', { maxTime: 300 }), /seed must be/);
+  assert.throws(() => makeFixture('', { maxTime: 600 }), /seed must be/);
   assert.throws(() => recordBotRun({ seed: 'x', maxSteps: 0 }), /maxSteps must be/);
   assert.throws(() => recordBotRun({ seed: 'x', maxSteps: -3 }), /maxSteps must be/);
   assert.throws(() => recordBotRun({ seed: 'x', maxSteps: 1.5 }), /maxSteps must be/);
@@ -172,6 +175,40 @@ test('runtime sanity checks catch a transient mid-run corruption even when the f
   const badBossSpawn = structuredClone(run.state);
   badBossSpawn.spawnQueue = [{ tier: 3, x: 200, y: -100, vx: 0, vy: 0, spin: 0, boss: true }];
   assert.match(checkStateSanity(badBossSpawn).join(' '), /boss spawn spec y out of bounds/);
+  badBossSpawn.spawnQueue = [{ tier: 3, x: 200, y: 400, vx: 1, vy: 0, spin: 0, boss: true }];
+  assert.match(checkStateSanity(badBossSpawn).join(' '), /boss spawn spec must have zero velocity\/spin/);
+  badBossSpawn.spawnQueue = [{ tier: 3, x: -50, y: 400, vx: 0, vy: 0, spin: 0, boss: true }];
+  assert.match(checkStateSanity(badBossSpawn).join(' '), /spawn spec x out of bounds/);
+
+  const badBossFlags = structuredClone(run.state);
+  badBossFlags.bodies = [{ ...base, id: 1, boss: 'yes' }];
+  assert.match(checkStateSanity(badBossFlags).join(' '), /invalid boss flag/);
+  badBossFlags.bodies = [{ ...base, id: 1, boss: true, tier: 3, x: -100 }];
+  assert.match(checkStateSanity(badBossFlags).join(' '), /crosses left wall/);
+
+  const badBossTimer = structuredClone(run.state);
+  badBossTimer.bossRound = 1;
+  badBossTimer.bossTotal = 2;
+  badBossTimer.bossRemaining = 2;
+  badBossTimer.bossActive = true;
+  badBossTimer.bossTimeLimit = CONFIG.BOSS_TIME_LIMIT;
+  badBossTimer.bossTimer = CONFIG.BOSS_TIME_LIMIT + 1;
+  assert.match(checkStateSanity(badBossTimer).join(' '), /boss timer out of range/);
+  badBossTimer.bossTimer = 10;
+  badBossTimer.bossTimeLimit = CONFIG.BOSS_TIME_LIMIT - 1;
+  assert.match(checkStateSanity(badBossTimer).join(' '), /bossTimeLimit invalid/);
+  const badBossActive = structuredClone(run.state);
+  badBossActive.bossActive = 'true';
+  assert.match(checkStateSanity(badBossActive).join(' '), /bossActive is not a boolean/);
+
+  const scaledBoss = structuredClone(run.state);
+  scaledBoss.bossRound = 2;
+  scaledBoss.bossTotal = 4;
+  scaledBoss.bossRemaining = 4;
+  scaledBoss.bossActive = true;
+  scaledBoss.bossTimeLimit = engine.bossTimeForCount(4);
+  scaledBoss.bossTimer = scaledBoss.bossTimeLimit - 1;
+  assert.deepEqual(checkStateSanity(scaledBoss), []);
 });
 
 test('verifyFixture rejects hollow, malformed, duplicate and unreachable fixtures', async () => {
@@ -205,6 +242,14 @@ test('verifyFixture rejects hollow, malformed, duplicate and unreachable fixture
   expectSchemaFailure(bad, /expected\.status must be "over"/);
 
   bad = clone();
+  delete bad.expected.overReason;
+  expectSchemaFailure(bad, /expected\.overReason is missing/);
+
+  bad = clone();
+  bad.expected.overReason = 'explosion';
+  expectSchemaFailure(bad, /expected\.overReason must be "overfill" or "boss"/);
+
+  bad = clone();
   bad.fixedDt = '1/60';
   expectSchemaFailure(bad, /fixedDt must be "1\/120"/);
 
@@ -218,11 +263,11 @@ test('verifyFixture rejects hollow, malformed, duplicate and unreachable fixture
 
   bad = clone();
   delete bad.bot;
-  expectSchemaFailure(bad, /bot must be "tumble-v2"/);
+  expectSchemaFailure(bad, /bot must be "tumble-v3"/);
 
   bad = clone();
   bad.bot = 'other';
-  expectSchemaFailure(bad, /bot must be "tumble-v2"/);
+  expectSchemaFailure(bad, /bot must be "tumble-v3"/);
 
   bad = clone();
   bad.description = '';

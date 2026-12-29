@@ -8,6 +8,12 @@
 
   const BEST_KEY = 'fruitjumble.best.v1';
   const MUTE_KEY = 'fruitjumble.muted.v1';
+  // Pre-rename storage keys are read once when the new key is absent so a returning player keeps
+  // their best score and mute preference. New writes only ever go to the Fruit Jumble keys.
+  const LEGACY_STORAGE_KEYS = {
+    [BEST_KEY]: 'shakeit.best.v1',
+    [MUTE_KEY]: 'shakeit.muted.v1'
+  };
   // The engine timer starts immediately, but the loud "clear the line" warning appears after a beat
   // so a one-frame bob above the rim does not flash the pill and red pulse. One shared constant
   // lives in the renderer (single source of truth for UI danger presentation).
@@ -28,7 +34,10 @@
 
   function readStorage(key) {
     try {
-      return global.localStorage.getItem(key);
+      const value = global.localStorage.getItem(key);
+      if (value !== null) return value;
+      const legacyKey = LEGACY_STORAGE_KEYS[key];
+      return legacyKey ? global.localStorage.getItem(legacyKey) : null;
     } catch {
       return null;
     }
@@ -66,6 +75,7 @@
       nextLabel: $('next-label'),
       nextName: $('next-name'),
       batchNum: $('batch-num'),
+      bossMini: $('boss-mini'),
       boss: $('boss'),
       bossLeft: $('boss-left'),
       bossTime: $('boss-time'),
@@ -93,7 +103,6 @@
       overBest: $('over-best'),
       overBiggest: $('over-biggest'),
       overBatches: $('over-batches'),
-      overBatchesWord: $('over-batches-word'),
       overTime: $('over-time'),
       overFruit: $('over-fruit'),
       newBest: $('new-best'),
@@ -170,6 +179,7 @@
     let lastBossLeft = null;
     let lastBossTime = null;
     let lastBossTransform = null;
+    let lastBossMilestone = 0;
     let lastHintVisible = null;
 
     audio.setMuted(muted);
@@ -251,7 +261,8 @@
       const ready = state.status === 'ready';
       const over = state.status === 'over';
       const bossOn = !ready && !over && state.bossActive;
-      const canDump = state.status === 'playing' && !state.bossActive && state.spawnQueue.length === 0;
+      const actionable = state.status === 'playing' && !state.bossActive && state.spawnQueue.length === 0;
+      const spawning = state.status === 'playing' && !state.bossActive && state.spawnQueue.length > 0;
       const nextIsBoss = !bossOn && !ready && !over && (state.batches + 1) % CONFIG.BOSS_EVERY_BATCHES === 0;
       let nextLabel;
       let nextText;
@@ -263,10 +274,10 @@
         badgeText = '#\u2013';
         nextAria = 'Next batch';
       } else if (over) {
-        if (state.bossActive) {
-          nextLabel = 'Boss wave';
+        if (state.overReason === 'boss') {
+          nextLabel = 'Boss';
           nextText = '0.0s';
-          badgeText = '!' + state.bossRemaining;
+          badgeText = state.bossRemaining + ' left';
           nextAria = 'Boss wave failed';
         } else {
           nextLabel = 'Next batch';
@@ -276,19 +287,26 @@
         }
       } else if (bossOn) {
         const remainingBoss = Math.max(0, state.bossTimer);
-        nextLabel = 'Boss wave';
+        nextLabel = 'Boss';
         nextText = remainingBoss.toFixed(1) + 's';
-        badgeText = '!' + state.bossRemaining;
-        nextAria = `Boss wave ${state.bossRound}, ${state.bossRemaining} fuse fruit left, ${remainingBoss.toFixed(1)} seconds`;
+        badgeText = state.bossRemaining + ' left';
+        nextAria = `Boss wave ${state.bossRound}: ${state.bossRemaining} fuse fruit left, ${Math.ceil(remainingBoss)} seconds`;
       } else {
         const remaining = Math.max(0, state.nextBatchTimer);
-        nextLabel = nextIsBoss ? 'Boss next' : 'Next batch';
         nextText = remaining.toFixed(1) + 's';
         badgeText = '#' + state.batches;
-        nextAria =
-          `${nextIsBoss ? 'Boss wave' : 'Next batch'} in ${remaining.toFixed(1)} seconds` +
-          (nextIsBoss ? `, boss wave ${state.bossRound + 1}` : '') +
-          (canDump ? '. Activate or press Space to dump early.' : '');
+        if (actionable) {
+          nextLabel = nextIsBoss ? 'Start boss' : 'Dump early';
+          nextAria = nextIsBoss
+            ? `Start boss wave ${state.bossRound + 1} now (activate or press Space); auto-starts in ${remaining.toFixed(1)} seconds`
+            : `Dump the next batch now (activate or press Space); auto-dumps in ${remaining.toFixed(1)} seconds`;
+        } else if (spawning) {
+          nextLabel = 'Landing\u2026';
+          nextAria = `Batch landing, next batch in ${remaining.toFixed(1)} seconds`;
+        } else {
+          nextLabel = nextIsBoss ? 'Boss next' : 'Next batch';
+          nextAria = `${nextIsBoss ? 'Boss wave' : 'Next batch'} in ${remaining.toFixed(1)} seconds`;
+        }
       }
       if (force || lastUi.nextText !== nextText) {
         el.nextName.textContent = nextText;
@@ -303,18 +321,25 @@
         lastUi.badgeText = badgeText;
       }
       if (el.nextCard) {
-        const classKey = `${bossOn ? 'b' : ''}${canDump ? 'a' : ''}`;
+        const classKey = `${bossOn ? 'b' : ''}${actionable ? 'a' : ''}${spawning ? 'w' : ''}`;
         if (force || lastUi.nextClassKey !== classKey) {
           el.nextCard.classList.toggle('is-boss', bossOn);
-          el.nextCard.classList.toggle('is-actionable', canDump);
+          el.nextCard.classList.toggle('is-actionable', actionable);
+          el.nextCard.classList.toggle('is-waiting', spawning);
           lastUi.nextClassKey = classKey;
         }
         if (force || lastUi.nextAria !== nextAria) {
           el.nextCard.setAttribute('aria-label', nextAria);
           lastUi.nextAria = nextAria;
         }
-        el.nextCard.setAttribute('aria-disabled', canDump ? 'false' : 'true');
-        el.nextCard.title = canDump ? (nextIsBoss ? 'Dump the boss wave early (Space)' : 'Dump the next batch now (Space)') : '';
+        el.nextCard.setAttribute('aria-disabled', actionable ? 'false' : 'true');
+        el.nextCard.title = actionable
+          ? nextIsBoss
+            ? 'Start the boss wave now (Space)'
+            : 'Dump the next batch now (Space)'
+          : spawning
+            ? 'Batch still landing \u2014 dump unlocks when it finishes'
+            : '';
       }
       if (force || lastUi.status !== state.status) {
         syncBodyStatus();
@@ -347,7 +372,18 @@
         el.boss.hidden = !show;
         lastBossVisible = show;
       }
-      if (!show) return;
+      if (!show) {
+        lastBossMilestone = 0;
+        return;
+      }
+      if (state.bossTimer <= 10 && lastBossMilestone !== 10 && lastBossMilestone !== 5) {
+        lastBossMilestone = 10;
+        el.live.textContent = '10 seconds left to clear the fuse fruit.';
+      }
+      if (state.bossTimer <= 5 && lastBossMilestone !== 5) {
+        lastBossMilestone = 5;
+        el.live.textContent = '5 seconds left! Clear the fuse fruit!';
+      }
       const left = String(state.bossRemaining);
       if (lastBossLeft !== left) {
         el.bossLeft.textContent = left;
@@ -401,13 +437,12 @@
       el.overBest.textContent = String(best);
       el.overBiggest.textContent = biggest;
       el.overBatches.textContent = String(state.batches);
-      if (el.overBatchesWord) el.overBatchesWord.textContent = state.batches === 1 ? 'batch' : 'batches';
       el.overTime.textContent = duration;
       el.newBest.hidden = !newBest;
-      const summary = `Score ${state.score}. Best ${best}. Batches survived ${state.batches} in ${duration}. Biggest fruit ${biggest}.`;
-      if (el.overEyebrow) el.overEyebrow.textContent = state.overReason === 'boss' ? 'Boss wave failed!' : "Bin's full!";
-      el.overSummary.textContent = summary;
+      const summary = `Score ${state.score}. Best ${best}. Batches reached ${state.batches} in ${duration}. Biggest fruit ${biggest}.`;
       const prefix = state.overReason === 'boss' ? 'Boss wave failed. ' : '';
+      if (el.overEyebrow) el.overEyebrow.textContent = state.overReason === 'boss' ? 'Boss wave failed!' : "Bin's full!";
+      el.overSummary.textContent = prefix + summary;
       el.live.textContent = prefix + 'Game over. ' + summary;
       renderer.drawPreview(el.overFruit, state.maxTier);
     }
@@ -436,6 +471,7 @@
         renderer.drawLadder(el.ladder);
         focusElement(el.playBtn);
       } else if (name === 'menu') {
+        if (el.bossMini) renderer.drawBossPreview(el.bossMini);
         focusElement(el.resumeBtn);
       } else if (name === 'over') {
         fillOverCard();
@@ -517,6 +553,7 @@
       lastBossLeft = null;
       lastBossTime = null;
       lastBossTransform = null;
+      lastBossMilestone = 0;
       lastHintVisible = null;
       el.danger.hidden = true;
       el.boss.hidden = true;
@@ -741,37 +778,63 @@
     function handleEvents(events) {
       if (!events || events.length === 0) return;
       const announcements = [];
-      let mergesThisCall = 0;
-      let gainedThisCall = 0;
-      let lastMerge = null;
-      let annihilations = 0;
-      let annihilationGained = 0;
-      let lastAnnihilation = null;
+      let mergeRun = 0;
+      let mergeGained = 0;
+      let mergeScore = 0;
+      let mergeLastTier = 0;
+      let annRun = 0;
+      let annGained = 0;
+      let annScore = 0;
       let gameOver = false;
+      const flushRuns = () => {
+        if (mergeRun > 0) {
+          if (mergeRun === 1) {
+            announcements.push(`Merged into ${tiers.LIST[mergeLastTier].name}. Plus ${mergeGained}. Score ${mergeScore}.`);
+          } else {
+            announcements.push(`Merged ${mergeRun} times. Plus ${mergeGained}. Score ${mergeScore}.`);
+          }
+          mergeRun = 0;
+        }
+        if (annRun > 0) {
+          if (annRun === 1) {
+            announcements.push(`Fuse fruit annihilated. Plus ${annGained}. Score ${annScore}.`);
+          } else {
+            announcements.push(`Fuse fruit annihilated ${annRun} times. Plus ${annGained}. Score ${annScore}.`);
+          }
+          annRun = 0;
+        }
+      };
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
         if (ev.type === 'merge') {
+          if (annRun > 0) flushRuns();
           fx.emitMerge(ev);
           audio.play('merge', { tier: ev.tier, combo: fx.getChain() });
-          mergesThisCall++;
-          gainedThisCall += ev.gained;
-          lastMerge = ev;
+          mergeRun++;
+          mergeGained += ev.gained;
+          mergeScore = ev.score;
+          mergeLastTier = ev.tier;
         } else if (ev.type === 'annihilate') {
+          if (mergeRun > 0) flushRuns();
           fx.emitAnnihilate(ev);
           audio.play('annihilate');
-          annihilations++;
-          annihilationGained += ev.gained;
-          lastAnnihilation = ev;
+          annRun++;
+          annGained += ev.gained;
+          annScore = ev.score;
         } else if (ev.type === 'boss-clear') {
+          flushRuns();
           fx.emitBossClear(ev);
           audio.play('boss-clear');
           announcements.push(`Boss wave ${ev.round} cleared! Plus ${ev.bonus}. Score ${ev.score}.`);
         } else if (ev.type === 'spawn') {
           if (ev.boss) fx.emitBossSpawn(ev);
         } else if (ev.type === 'batch') {
+          flushRuns();
           if (ev.boss) {
             audio.play('boss');
-            announcements.push(`Boss wave ${ev.bossRound}! Pair ${ev.count} fuse fruit before the timer runs out.`);
+            announcements.push(
+              `Boss wave ${ev.bossRound}! Pair ${ev.count} fuse fruit in ${Math.round(state.bossTimeLimit)} seconds \u2014 touch two fuse fruit together to blow them up. If any remain when time runs out, the run ends.`
+            );
           } else {
             audio.play('batch');
             announcements.push(`Batch ${ev.index} incoming with ${ev.count} fruit.`);
@@ -786,17 +849,7 @@
       }
       // endGame already wrote the complete game-over summary to #live; never overwrite it with other events.
       if (gameOver) return;
-      // Coalesce same-step cascades into one polite announcement so the live region is not spammed.
-      if (mergesThisCall === 1 && lastMerge) {
-        announcements.push(`Merged into ${tiers.LIST[lastMerge.tier].name}. Plus ${gainedThisCall}. Score ${lastMerge.score}.`);
-      } else if (mergesThisCall > 1 && lastMerge) {
-        announcements.push(`Merged ${mergesThisCall} times. Plus ${gainedThisCall}. Score ${lastMerge.score}.`);
-      }
-      if (annihilations === 1 && lastAnnihilation) {
-        announcements.push(`Fuse fruit annihilated. Plus ${annihilationGained}. Score ${lastAnnihilation.score}.`);
-      } else if (annihilations > 1 && lastAnnihilation) {
-        announcements.push(`Fuse fruit annihilated ${annihilations} times. Plus ${annihilationGained}. Score ${lastAnnihilation.score}.`);
-      }
+      flushRuns();
       if (announcements.length > 0) el.live.textContent = announcements.join(' ');
     }
 
@@ -810,6 +863,13 @@
         updateHud(true);
       } else {
         audio.play('deny');
+        if (result.reason === 'spawning') el.live.textContent = 'Still landing \u2014 wait for this batch to finish.';
+        else if (result.reason === 'boss') el.live.textContent = 'Clear the fuse fruit before dumping.';
+        if (el.nextCard) {
+          el.nextCard.classList.remove('is-nudge');
+          void el.nextCard.offsetWidth;
+          el.nextCard.classList.add('is-nudge');
+        }
       }
       return result;
     }
@@ -998,6 +1058,7 @@
       renderDirty = true;
       if (!state) return;
       if (overlayScreen === 'start') renderer.drawLadder(el.ladder);
+      if (overlayScreen === 'menu' && el.bossMini) renderer.drawBossPreview(el.bossMini);
       if (overlayScreen === 'over') renderer.drawPreview(el.overFruit, state.maxTier);
     }
 
@@ -1294,6 +1355,7 @@
       el.nextCard.addEventListener('click', () => {
         attemptEarlyDump();
       });
+      el.nextCard.addEventListener('animationend', () => el.nextCard.classList.remove('is-nudge'));
     }
     for (const button of el.soundButtons) {
       button.addEventListener('click', () => {

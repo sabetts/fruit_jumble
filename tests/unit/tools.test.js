@@ -121,6 +121,7 @@ test('simulate CLI runs real seeded games, rejects bad input and produces determ
   assert.match(ok.stdout, /games 1 .*finished 1\/1 .*failures 0/);
   assert.match(ok.stdout, /top tier histogram:/);
   assert.match(ok.stdout, /batches\s+min/);
+  assert.match(ok.stdout, /endings\s+(overfill:\d+(\s+boss:\d+)?|boss:\d+)/);
 
   for (const args of [
     ['tools/simulate.mjs', '--games', '0'],
@@ -145,6 +146,9 @@ test('simulate CLI runs real seeded games, rejects bad input and produces determ
   assert.equal(parsed.aggregate.failures, 0);
   assert.equal(parsed.aggregate.elapsedMs, undefined);
   assert.equal(parsed.games[0].seed, 'json-same-0');
+  assert.ok(['overfill', 'boss'].includes(parsed.games[0].overReason));
+  assert.equal(parsed.aggregate.endingHistogram[parsed.games[0].overReason], 1);
+  assert.equal(Object.values(parsed.aggregate.endingHistogram).reduce((a, b) => a + b, 0), 1);
 });
 
 test('replay CLI verifies the committed fixture and rejects malformed fixtures/options', async () => {
@@ -157,6 +161,7 @@ test('replay CLI verifies the committed fixture and rejects malformed fixtures/o
   assert.match(pass.stdout, /replay: PASS tests\/fixtures\/smoke-replay\.json/);
   assert.match(pass.stdout, /result: over\b/);
   assert.match(pass.stdout, /stateHash=cyrb53:/);
+  assert.match(pass.stdout, /end=(overfill|boss)/);
 
   const dir = await mkdtemp(path.join(os.tmpdir(), 'fruit-jumble-test-'));
   try {
@@ -193,4 +198,35 @@ test('replay CLI verifies the committed fixture and rejects malformed fixtures/o
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('probe CLI prints help, validates options and diagnoses a short run', async () => {
+  const help = await runCli(['tools/probe.mjs', '--help']);
+  assert.equal(help.code, 0);
+  assert.match(help.stdout, /Fruit Jumble diagnostic probe/);
+  assert.match(help.stdout, /--seed/);
+
+  for (const args of [
+    ['tools/probe.mjs', '--seed'],
+    ['tools/probe.mjs', '--seed', ''],
+    ['tools/probe.mjs', '--max-time', '-5'],
+    ['tools/probe.mjs', '--max-time', 'abc'],
+    ['tools/probe.mjs', '--nope']
+  ]) {
+    const bad = await runCli(args);
+    assert.notEqual(bad.code, 0, args.join(' '));
+    assert.match(bad.stderr, /probe:|--seed must not be empty|--max-time must be|Unknown|unknown/, args.join(' '));
+  }
+
+  const tooShort = await runCli(['tools/probe.mjs', '--seed', 'unit-probe', '--max-time', '0.5']);
+  assert.notEqual(tooShort.code, 0, 'unfinished probe exits non-zero');
+  assert.match(tooShort.stdout, /probe unit-probe: playing/);
+  assert.match(tooShort.stdout, /did not finish/);
+
+  const json = await runCli(['tools/probe.mjs', '--seed', 'unit-probe', '--max-time', '1', '--json']);
+  const parsed = JSON.parse(json.stdout);
+  assert.equal(parsed.seed, 'unit-probe');
+  assert.equal(parsed.bot, 'tumble-v3');
+  assert.equal(parsed.summary.status, 'playing');
+  assert.ok(Array.isArray(parsed.problems));
 });

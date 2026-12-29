@@ -167,13 +167,13 @@
       });
       texts.push({
         x: event.x,
-        y: event.y - r * 0.8,
+        y: event.y - r * 1.78,
         text: '+' + event.bonus,
-        combo: 'BOSS!',
-        size: 25,
+        combo: 'CLEAR!',
+        size: 26,
         color: '#ffd23f',
-        life: 1.25,
-        ttl: 1.25
+        life: 1.3,
+        ttl: 1.3
       });
       if (reducedMotion) return;
       const palette = ['#ffd23f', '#ffb347', '#fff4de', '#b9df4f'];

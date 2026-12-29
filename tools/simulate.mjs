@@ -22,7 +22,7 @@ function readValue(argv, index, flag) {
 }
 
 function parseArgs(argv) {
-  const args = { games: 25, seed: 'sim', maxTime: 300, json: false, verbose: false, help: false };
+  const args = { games: 25, seed: 'sim', maxTime: 600, json: false, verbose: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--games') args.games = Number(readValue(argv, i++, a));
@@ -68,7 +68,7 @@ function help() {
 Usage: node tools/simulate.mjs [options]
   --games N        number of seeded games (default 25)
   --seed TEXT      base seed; game i uses "<seed>-<i>" (default "sim")
-  --max-time SEC   stop counting a game as stuck after this many simulated seconds (default 300)
+  --max-time SEC   stop counting a game as stuck after this many simulated seconds (default 600)
   --json           print machine-readable JSON
   --verbose, -v    print one line per game
   --help, -h       this help
@@ -104,6 +104,7 @@ function main() {
       merges: summary.merges,
       maxTier: summary.maxTier,
       maxTierName: summary.maxTierName,
+      overReason: summary.overReason,
       time: summary.time,
       bodies: summary.bodies,
       stateHash: hashState(run.state),
@@ -112,7 +113,7 @@ function main() {
     games.push(game);
     if (args.verbose && !args.json) {
       console.log(
-        `${seed.padEnd(18)} ${game.status.padEnd(7)} t=${fmt(game.time)}s batches=${game.batches} boss=${game.bossRound} merges=${game.merges} score=${game.score} top=${game.maxTierName}` +
+        `${seed.padEnd(18)} ${game.status.padEnd(7)} t=${fmt(game.time)}s batches=${game.batches} boss=${game.bossRound} merges=${game.merges} score=${game.score} top=${game.maxTierName} end=${game.overReason}` +
           (problems.length ? '  !! ' + problems.join('; ') : '')
       );
     }
@@ -120,6 +121,8 @@ function main() {
 
   const tierHistogram = {};
   for (const g of games) tierHistogram[g.maxTierName] = (tierHistogram[g.maxTierName] || 0) + 1;
+  const endingHistogram = {};
+  for (const g of games) endingHistogram[g.overReason] = (endingHistogram[g.overReason] || 0) + 1;
   const aggregate = {
     bot: BOT_VERSION,
     games: args.games,
@@ -132,6 +135,7 @@ function main() {
     bossWaves: stats(games.map((g) => g.bossRound)),
     merges: stats(games.map((g) => g.merges)),
     maxTierHistogram: tierHistogram,
+    endingHistogram,
     maxTierOverall: Math.max(...games.map((g) => g.maxTier)),
     maxTierNames: games.map((g) => g.maxTierName)
   };
@@ -148,6 +152,7 @@ function main() {
     console.log(`boss     min ${fmt(aggregate.bossWaves.min, 0)}  median ${fmt(aggregate.bossWaves.median, 0)}  mean ${fmt(aggregate.bossWaves.mean)}  max ${fmt(aggregate.bossWaves.max, 0)}`);
     console.log(`merges   min ${fmt(aggregate.merges.min, 0)}  median ${fmt(aggregate.merges.median, 0)}  mean ${fmt(aggregate.merges.mean)}  max ${fmt(aggregate.merges.max, 0)}`);
     console.log(`top tier histogram: ${Object.entries(tierHistogram).map(([k, v]) => `${k}:${v}`).join('  ')}`);
+    console.log(`endings  ${Object.entries(endingHistogram).map(([k, v]) => `${k}:${v}`).join('  ')}`);
     if (failures > 0) {
       console.log('\nFailures:');
       for (const g of games) if (g.problems.length) console.log(`  ${g.seed}: ${g.problems.join('; ')}`);

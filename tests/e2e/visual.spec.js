@@ -236,9 +236,9 @@ test('the rot line is hidden during normal play and appears only during danger',
   };
   expect(await redPixels(), 'no permanent red line across the crate in normal play').toBe(0);
   await page.evaluate(() => {
-    const si = window.__fruitJumble;
-    si.dangerDemo();
-    si.freeze(true);
+    const fj = window.__fruitJumble;
+    fj.dangerDemo();
+    fj.freeze(true);
   });
   await waitFrames(page, 2);
   expect(await redPixels(), 'the red danger line appears during the warning').toBeGreaterThan(20);
@@ -341,6 +341,8 @@ test.describe('390x844 phone screenshots', () => {
     await expect(page.locator('#card-menu')).toBeVisible();
     await expect(page.getByTestId('rot-legend')).toBeVisible();
     await expect(page.getByTestId('rot-legend')).toContainText('Rot line');
+    await expect(page.getByTestId('boss-legend')).toBeVisible();
+    await expect(page.getByTestId('boss-legend')).toContainText('Fuse fruit');
     await waitFrames(page, 2);
     await page.evaluate(() => Promise.all(Array.from(document.getElementById('card-menu').getAnimations()).map((a) => a.finished.catch(() => {}))));
     await expectTouchTarget(page.getByTestId('resume'), 48);
@@ -372,12 +374,12 @@ test.describe('390x844 phone screenshots', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(true);
-      si.setTilt(0, 0);
-      si.clearSpawns();
-      for (let i = 0; i < 4; i++) si.nextBatch();
-      si.step(0.45);
+      const fj = window.__fruitJumble;
+      fj.freeze(true);
+      fj.setTilt(0, 0);
+      fj.clearSpawns();
+      for (let i = 0; i < 4; i++) fj.nextBatch();
+      fj.step(0.45);
     });
     await waitFrames(page, 2);
     const snap = await snapshot(page);
@@ -387,8 +389,9 @@ test.describe('390x844 phone screenshots', () => {
     await expect(page.locator('#boss')).toBeVisible();
     await expect(page.locator('#boss .boss-label')).toHaveText('Boss wave!');
     await expect(page.locator('#boss-left')).toHaveText('2');
-    await expect(page.getByTestId('next-label')).toHaveText('Boss wave');
-    await expect(page.getByTestId('batch-num')).toHaveText('!2');
+    await expect(page.locator('#boss .boss-hint')).toHaveText('Touch two fuse fruit together to blow them up!');
+    await expect(page.getByTestId('next-label')).toHaveText('Boss');
+    await expect(page.getByTestId('batch-num')).toHaveText('2 left');
     const geometry = await page.evaluate(() => {
       const pill = document.getElementById('boss').getBoundingClientRect();
       const stage = document.getElementById('stage').getBoundingClientRect();
@@ -412,10 +415,10 @@ test.describe('390x844 phone screenshots', () => {
     // Freeze after the demo so the screenshot/assertions cannot race the real 2.5 s timer;
     // the real timer is resumed below and separately covered by the gameplay spec.
     await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(false);
-      si.dangerDemo();
-      si.freeze(true);
+      const fj = window.__fruitJumble;
+      fj.freeze(false);
+      fj.dangerDemo();
+      fj.freeze(true);
     });
     await expect(page.locator('#danger')).toBeVisible();
     await expect(page.locator('#danger .danger-label')).toHaveText('Clear the line!');
@@ -472,6 +475,17 @@ test.describe('320x568 small phone layout', () => {
     expectSameHeaderRow(header);
     await expectTouchTarget(page.locator('#btn-menu'), 44);
     await expectTouchTarget(page.getByTestId('next-card'), 44);
+    const hitGap = await page.evaluate(() => {
+      const next = document.getElementById('next-card').getBoundingClientRect();
+      const menu = document.getElementById('btn-menu');
+      const r = menu.getBoundingClientRect();
+      const cs = getComputedStyle(menu);
+      const ps = getComputedStyle(menu, '::after');
+      const borderL = parseFloat(cs.borderLeftWidth) || 0;
+      const hitLeft = r.left + borderL + (parseFloat(ps.left) || 0);
+      return hitLeft - next.right;
+    });
+    expect(hitGap).toBeGreaterThanOrEqual(2);
     const board = await playfieldLayout(page);
     expect(board.bottomGap).toBeGreaterThanOrEqual(39);
     await page.screenshot({ path: shot('small-start.png'), animations: 'disabled' });
@@ -576,9 +590,9 @@ test.describe('320x568 small phone layout', () => {
     await expect(page.locator('#overlay')).toBeHidden();
 
     await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.dangerDemo();
-      si.freeze(true);
+      const fj = window.__fruitJumble;
+      fj.dangerDemo();
+      fj.freeze(true);
     });
     await expect(page.locator('#danger')).toBeVisible();
     const geometry = await page.evaluate(() => {

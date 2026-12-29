@@ -11,6 +11,7 @@ export const EXPECTED_KEYS = Object.freeze([
   'bossRound',
   'merges',
   'maxTier',
+  'overReason',
   'time',
   'stateHash'
 ]);
@@ -34,7 +35,8 @@ export function summarize(state) {
     maxTierName: tiers.LIST[state.maxTier].name,
     time: Number(state.time.toFixed(4)),
     bodies: state.bodies.length,
-    overfillTimer: Number(state.overfillTimer.toFixed(4))
+    overfillTimer: Number(state.overfillTimer.toFixed(4)),
+    overReason: state.overReason
   };
 }
 
@@ -237,6 +239,9 @@ export function validateFixtureSchema(fixture) {
     if ('time' in expected && (!Number.isFinite(expected.time) || expected.time <= 0)) {
       errors.push('expected.time must be a positive finite number');
     }
+    if ('overReason' in expected && expected.overReason !== 'overfill' && expected.overReason !== 'boss') {
+      errors.push('expected.overReason must be "overfill" or "boss"');
+    }
     if ('stateHash' in expected && (typeof expected.stateHash !== 'string' || expected.stateHash.length === 0)) {
       errors.push('expected.stateHash must be a non-empty string');
     }
@@ -308,6 +313,7 @@ export function makeFixture(seed, options) {
       bossRound: summary.bossRound,
       merges: summary.merges,
       maxTier: summary.maxTier,
+      overReason: summary.overReason,
       time: summary.time,
       stateHash: hashState(run.state)
     }
@@ -335,6 +341,7 @@ export function verifyFixture(fixture, options) {
     bossRound: summary.bossRound,
     merges: summary.merges,
     maxTier: summary.maxTier,
+    overReason: summary.overReason,
     time: summary.time,
     stateHash: hashState(run.state)
   };
@@ -395,6 +402,7 @@ export function checkStateSanity(state) {
       }
       if (spec.boss) {
         if (spec.tier !== CONFIG.BOSS_TIER) problems.push('boss spawn spec has wrong tier');
+        if (spec.vx !== 0 || spec.vy !== 0 || spec.spin !== 0) problems.push('boss spawn spec must have zero velocity/spin');
         const ext = engine.tierExtents(CONFIG.BOSS_TIER, 0);
         if (!Number.isFinite(spec.y)) problems.push('boss spawn spec has non-finite y');
         else if (spec.y < WORLD.TOP_Y - ext.minY - 1e-6 || spec.y > WORLD.FLOOR_Y - ext.maxY + 1e-6) {
@@ -438,10 +446,22 @@ export function checkStateSanity(state) {
   if (!Number.isInteger(state.bossRemaining) || state.bossRemaining < 0 || state.bossRemaining > state.bossTotal) {
     problems.push('bossRemaining out of range');
   }
-  if (!Number.isFinite(state.bossTimer) || state.bossTimer < 0 || state.bossTimer > CONFIG.BOSS_TIME_LIMIT + 1e-6) {
+  const maxBossTime = Number.isFinite(state.bossTimeLimit) && state.bossTimeLimit > 0 ? state.bossTimeLimit : CONFIG.BOSS_MAX_TIME;
+  if (!Number.isFinite(state.bossTimer) || state.bossTimer < 0 || state.bossTimer > maxBossTime + 1e-6) {
     problems.push('boss timer out of range');
   }
   if (!Number.isFinite(state.bossTimeLimit) || state.bossTimeLimit < 0) problems.push('bossTimeLimit out of range');
+  else if (state.bossRound > 0) {
+    const expectedLimit = engine.bossTimeForCount(Number.isInteger(state.bossTotal) ? state.bossTotal : 0);
+    if (Number.isInteger(state.bossRemaining) && state.bossRemaining >= 0 && state.bossTimeLimit !== expectedLimit) {
+      problems.push('bossTimeLimit invalid');
+    }
+  } else if (state.bossTimeLimit !== 0) {
+    problems.push('bossTimeLimit invalid');
+  }
+  if (typeof state.bossActive === 'boolean' && state.bossActive !== (state.bossRemaining > 0)) {
+    problems.push('bossActive disagrees with bossRemaining');
+  }
   if (state.overReason !== null && state.overReason !== 'overfill' && state.overReason !== 'boss') {
     problems.push('overReason invalid');
   }

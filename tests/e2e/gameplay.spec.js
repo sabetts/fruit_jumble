@@ -26,12 +26,12 @@ function formatClock(seconds) {
 async function addMergingPair(page, tier = 0, x = 180) {
   return page.evaluate(
     ({ tier, x }) => {
-      const si = window.__fruitJumble;
-      const floor = si.world.FLOOR_Y;
-      const r = si.tiers[tier].r;
-      si.addFruit(tier, x, floor - r);
-      si.addFruit(tier, x + 2 * r, floor - r);
-      return si.step(0.08);
+      const fj = window.__fruitJumble;
+      const floor = fj.world.FLOOR_Y;
+      const r = fj.tiers[tier].r;
+      fj.addFruit(tier, x, floor - r);
+      fj.addFruit(tier, x + 2 * r, floor - r);
+      return fj.step(0.08);
     },
     { tier, x }
   );
@@ -175,14 +175,14 @@ test.describe('phone gameplay', () => {
     // A real merge updates score, best, biggest fruit and the over card later.
     await page.evaluate(() => window.__fruitJumble.freeze(true));
     const merged = await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.setTilt(0, 0);
-      si.clearSpawns();
-      const floor = si.world.FLOOR_Y;
-      const r = si.tiers[0].r;
-      si.addFruit(0, 150, floor - r);
-      si.addFruit(0, 150 + 2 * r, floor - r);
-      return si.step(0.12);
+      const fj = window.__fruitJumble;
+      fj.setTilt(0, 0);
+      fj.clearSpawns();
+      const floor = fj.world.FLOOR_Y;
+      const r = fj.tiers[0].r;
+      fj.addFruit(0, 150, floor - r);
+      fj.addFruit(0, 150 + 2 * r, floor - r);
+      return fj.step(0.12);
     });
     expect(merged.merges).toBeGreaterThanOrEqual(1);
     expect(merged.score).toBeGreaterThanOrEqual(1);
@@ -210,7 +210,7 @@ test.describe('phone gameplay', () => {
     await expect(page.locator('#danger')).toBeHidden();
     await expect(page.getByTestId('next-name')).toHaveText(snap.nextBatchTimer.toFixed(1) + 's');
     await expect(page.getByTestId('batch-num')).toHaveText('#1');
-    await expect(page.locator('#next-card')).toHaveAttribute('aria-label', /Next batch in \d+\.\d seconds/);
+    await expect(page.locator('#next-card')).toHaveAttribute('aria-label', /next batch in \d+\.\d seconds/i);
 
     // Advance to just past the scheduled arrival of batch 2.
     snap = await debugStep(page, snap.nextBatchTimer + 0.05);
@@ -282,7 +282,7 @@ test.describe('phone gameplay', () => {
     const playPoint = await worldToClient(page, 224, 430);
     const afterThumb = await page.evaluate(
       ({ marginPoint, playPoint }) => {
-        const si = window.__fruitJumble;
+        const fj = window.__fruitJumble;
         const canvas = document.getElementById('game');
         const pe = (type, id, primary, pt, buttons) =>
           new PointerEvent(type, {
@@ -299,7 +299,7 @@ test.describe('phone gameplay', () => {
         canvas.dispatchEvent(pe('pointerdown', 21, true, marginPoint, 1));
         canvas.dispatchEvent(pe('pointerdown', 22, false, playPoint, 1));
         canvas.dispatchEvent(pe('pointermove', 22, false, { x: playPoint.x + 80, y: playPoint.y }, 1));
-        return si.snapshot().tiltX;
+        return fj.snapshot().tiltX;
       },
       { marginPoint, playPoint }
     );
@@ -317,7 +317,7 @@ test.describe('phone gameplay', () => {
     const b = await worldToClient(page, 360, 430);
     const result = await page.evaluate(
       ({ a, b }) => {
-        const si = window.__fruitJumble;
+        const fj = window.__fruitJumble;
         const canvas = document.getElementById('game');
         const pe = (type, id, primary, pt, buttons) =>
           new PointerEvent(type, {
@@ -335,7 +335,7 @@ test.describe('phone gameplay', () => {
         canvas.dispatchEvent(pe('pointerdown', 12, false, b, 1));
         canvas.dispatchEvent(pe('pointermove', 12, false, b, 1));
         canvas.dispatchEvent(pe('pointerup', 12, false, b, 0));
-        const afterSecond = si.snapshot().tiltX;
+        const afterSecond = fj.snapshot().tiltX;
         canvas.dispatchEvent(pe('pointermove', 11, true, { x: a.x + 80, y: a.y }, 1));
         return { afterSecond };
       },
@@ -575,15 +575,15 @@ test.describe('phone gameplay', () => {
 
     // Freeze the realtime loop and earn exactly one point by merging two cherries.
     const merged = await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(true);
-      si.setTilt(0, 0);
-      si.clearSpawns();
-      const floor = si.world.FLOOR_Y;
-      const r = si.tiers[0].r;
-      si.addFruit(0, 150, floor - r);
-      si.addFruit(0, 150 + 2 * r, floor - r);
-      return si.step(1.2);
+      const fj = window.__fruitJumble;
+      fj.freeze(true);
+      fj.setTilt(0, 0);
+      fj.clearSpawns();
+      const floor = fj.world.FLOOR_Y;
+      const r = fj.tiers[0].r;
+      fj.addFruit(0, 150, floor - r);
+      fj.addFruit(0, 150 + 2 * r, floor - r);
+      return fj.step(1.2);
     });
     expect(merged.score).toBe(1);
     expect(merged.merges).toBe(1);
@@ -600,15 +600,14 @@ test.describe('phone gameplay', () => {
     await expect(page.getByTestId('over-best')).toHaveText('1');
     await expect(page.getByTestId('over-biggest')).toHaveText('Strawberry');
     await expect(page.getByTestId('over-batches')).toHaveText('1');
-    await expect(page.locator('.result-extra')).toContainText('1 batch');
-    await expect(page.locator('.result-extra')).not.toContainText('1 batches');
+    await expect(page.locator('.result-extra')).toContainText('Batches reached');
     await expect(page.getByTestId('over-time')).toHaveText(duration);
     await expect(page.locator('#new-best')).toBeVisible();
     await expect(page.getByTestId('again')).toBeFocused();
     await expect(page.locator('#btn-menu')).toBeDisabled();
     await expect(page.locator('#btn-resume')).toBeHidden();
-    await expect(page.locator('#card-over')).toHaveAttribute('aria-describedby', 'over-summary');
-    const summary = `Score 1. Best 1. Batches survived 1 in ${duration}. Biggest fruit Strawberry.`;
+    await expect(page.locator('#card-over')).toHaveAttribute('aria-describedby', 'over-eyebrow over-summary');
+    const summary = `Score 1. Best 1. Batches reached 1 in ${duration}. Biggest fruit Strawberry.`;
     await expect(page.locator('#over-summary')).toHaveText(summary);
     await expect(page.locator('#live')).toContainText('Game over. ' + summary);
     expect(await page.evaluate(() => document.getElementById('hud').inert && document.getElementById('game').inert)).toBe(true);
@@ -649,6 +648,34 @@ test.describe('phone gameplay', () => {
     expect(errors).toEqual([]);
   });
 
+  test('pre-rename Shake It storage keys are read as fallbacks while new writes use Fruit Jumble keys', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('shakeit.best.v1', '4321');
+      localStorage.setItem('shakeit.muted.v1', '1');
+    });
+    await openDebug(page, { seed: 'e2e-legacy-storage' });
+    await hideDebugPanel(page);
+    await expect(page.getByTestId('best')).toHaveText('4321');
+    await expect(page.locator('#btn-start-sound')).toHaveAttribute('aria-pressed', 'true');
+    await startPlaying(page);
+    const snap = await addMergingPair(page, 0, 180);
+    expect(snap.best).toBe(4321);
+    await page.locator('#btn-menu').click();
+    await expect(page.locator('#card-menu')).toBeVisible();
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#btn-sound').click();
+    await expect(page.locator('#btn-sound')).toHaveAttribute('aria-pressed', 'false');
+    const stored = await page.evaluate(() => ({
+      best: localStorage.getItem('fruitjumble.best.v1'),
+      muted: localStorage.getItem('fruitjumble.muted.v1'),
+      legacyBest: localStorage.getItem('shakeit.best.v1')
+    }));
+    // The score has not beaten the legacy best yet, so only the mute toggle has written a new key.
+    expect(stored).toEqual({ best: null, muted: '0', legacyBest: '4321' });
+    expect(errors).toEqual([]);
+  });
+
   test('blocked localStorage never breaks play, results, or Play again', async ({ page }) => {
     const errors = watchErrors(page);
     await page.addInitScript(() => {
@@ -663,10 +690,10 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const prepared = await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(true);
-      si.clearSpawns();
-      return si.snapshot();
+      const fj = window.__fruitJumble;
+      fj.freeze(true);
+      fj.clearSpawns();
+      return fj.snapshot();
     });
     expect(prepared.status).toBe('playing');
     const snap = await addMergingPair(page, 0, 180);
@@ -717,18 +744,18 @@ test.describe('phone gameplay', () => {
 
     // Presentation debounce: below the shared 0.1 s threshold the pill stays hidden; at/above it appears.
     const thresholds = await page.evaluate(() => {
-      const si = window.__fruitJumble;
+      const fj = window.__fruitJumble;
       const pill = document.getElementById('danger');
-      si.freeze(true);
-      si.setOverfill(0.05);
-      const below = { hidden: pill.hidden, timer: si.snapshot().overfillTimer };
-      si.setOverfill(0.1);
+      fj.freeze(true);
+      fj.setOverfill(0.05);
+      const below = { hidden: pill.hidden, timer: fj.snapshot().overfillTimer };
+      fj.setOverfill(0.1);
       const at = { hidden: pill.hidden };
-      si.setOverfill(0.2);
-      si.setOverfill(0);
+      fj.setOverfill(0.2);
+      fj.setOverfill(0);
       const cleared = { hidden: pill.hidden };
-      si.setOverfill(0.2);
-      si.freeze(false);
+      fj.setOverfill(0.2);
+      fj.freeze(false);
       return { below, at, cleared };
     });
     expect(thresholds.below).toEqual({ hidden: true, timer: 0.05 });
@@ -790,13 +817,13 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const setup = await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.clearBodies();
-      const floor = si.world.FLOOR_Y;
-      const r = si.tiers[0].r;
-      const a = si.addFruit(0, 90, floor - r);
-      const b = si.addFruit(0, 240, floor - r);
-      return { ids: [a.id, b.id], merges: si.snapshot().merges };
+      const fj = window.__fruitJumble;
+      fj.clearBodies();
+      const floor = fj.world.FLOOR_Y;
+      const r = fj.tiers[0].r;
+      const a = fj.addFruit(0, 90, floor - r);
+      const b = fj.addFruit(0, 240, floor - r);
+      return { ids: [a.id, b.id], merges: fj.snapshot().merges };
     });
     await dragTilt(page, 90, 0, { release: false });
     await expect.poll(async () => {
@@ -885,15 +912,15 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const result = await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(true);
-      si.setTilt(0, 0);
-      si.clearSpawns();
-      const rim = si.world.RIM_Y;
-      si.addFruit(0, 150, rim - 40);
-      si.addFruit(0, 178, rim - 40);
-      si.setOverfill(si.config.OVERFILL_GRACE - si.config.FIXED_DT);
-      const snap = si.step(si.config.FIXED_DT);
+      const fj = window.__fruitJumble;
+      fj.freeze(true);
+      fj.setTilt(0, 0);
+      fj.clearSpawns();
+      const rim = fj.world.RIM_Y;
+      fj.addFruit(0, 150, rim - 40);
+      fj.addFruit(0, 178, rim - 40);
+      fj.setOverfill(fj.config.OVERFILL_GRACE - fj.config.FIXED_DT);
+      const snap = fj.step(fj.config.FIXED_DT);
       return {
         status: snap.status,
         score: snap.score,
@@ -917,25 +944,30 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(true);
-      si.setTilt(0, 0);
+      const fj = window.__fruitJumble;
+      fj.freeze(true);
+      fj.setTilt(0, 0);
     });
 
-    // While batch 1 is still dropping, the Next batch card is not actionable.
+    // While batch 1 is still dropping, the card shows Landing… and is not actionable.
     let snap = await snapshot(page);
     expect(snap.batches).toBe(1);
     expect(snap.pendingSpawns).toBeGreaterThan(0);
     await expect(page.getByTestId('next-card')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByTestId('next-card')).toHaveClass(/is-waiting/);
+    await expect(page.getByTestId('next-label')).toHaveText('Landing\u2026');
     await page.getByTestId('next-card').click({ force: true });
+    await expect(page.locator('#live')).toContainText('Still landing');
+    await expect(page.getByTestId('next-card')).toHaveClass(/is-nudge/);
     snap = await debugStep(page, 0.02);
     expect(snap.batches).toBe(1, 'early dump while spawning is rejected');
 
-    // Once the spawn queue drains, the card shows the chevron/actionable state and click dumps batch 2.
+    // Once the spawn queue drains, the card switches to Dump early with a chevron; a click dumps batch 2.
     snap = await debugStep(page, 1.0);
     expect(snap.pendingSpawns).toBe(0);
     await expect(page.getByTestId('next-card')).toHaveAttribute('aria-disabled', 'false');
     await expect(page.getByTestId('next-card')).toHaveClass(/is-actionable/);
+    await expect(page.getByTestId('next-label')).toHaveText('Dump early');
     await expect(page.locator('#next-card .dump-chevron')).toBeVisible();
     await page.getByTestId('next-card').click();
     snap = await debugStep(page, 0.02);
@@ -946,11 +978,29 @@ test.describe('phone gameplay', () => {
 
     // Keyboard Space also dumps the next batch early (without needing a mouse click on the card).
     await debugStep(page, 1.0);
+    await expect(page.getByTestId('next-label')).toHaveText('Dump early');
     await page.evaluate(() => document.getElementById('game').focus());
     await page.keyboard.press('Space');
     snap = await debugStep(page, 0.02);
     expect(snap.batches).toBe(3);
     await expect(page.getByTestId('batch-num')).toHaveText('#3');
+
+    // Enter also dumps early; once batch 4 lands, the next actionable dump is labelled Start boss.
+    await debugStep(page, 1.0);
+    await expect(page.getByTestId('next-label')).toHaveText('Dump early');
+    await page.evaluate(() => document.getElementById('game').focus());
+    await page.keyboard.press('Enter');
+    snap = await debugStep(page, 0.02);
+    expect(snap.batches).toBe(4);
+    await expect(page.getByTestId('batch-num')).toHaveText('#4');
+    await debugStep(page, 1.0);
+    await expect(page.getByTestId('next-label')).toHaveText('Start boss');
+    await page.evaluate(() => document.getElementById('game').focus());
+    await page.keyboard.press('Enter');
+    snap = await debugStep(page, 0.02);
+    expect(snap.batches).toBe(5);
+    expect(snap.bossActive).toBe(true);
+    await expect(page.getByTestId('next-label')).toHaveText('Boss');
     expect(errors).toEqual([]);
   });
 
@@ -960,12 +1010,12 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const scheduled = await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(true);
-      si.setTilt(0, 0);
-      si.clearSpawns();
-      for (let i = 0; i < 4; i++) si.nextBatch();
-      return si.snapshot();
+      const fj = window.__fruitJumble;
+      fj.freeze(true);
+      fj.setTilt(0, 0);
+      fj.clearSpawns();
+      for (let i = 0; i < 4; i++) fj.nextBatch();
+      return fj.snapshot();
     });
     expect(scheduled.batches).toBe(5);
     expect(scheduled.bossActive).toBe(true);
@@ -982,9 +1032,9 @@ test.describe('phone gameplay', () => {
     await expect(page.locator('#boss')).toBeVisible();
     await expect(page.locator('#boss-left')).toHaveText('2');
     await expect(page.locator('#boss-time')).toHaveText(/^\d+\.\ds$/);
-    await expect(page.locator('#next-label')).toHaveText('Boss wave');
-    await expect(page.getByTestId('batch-num')).toHaveText('!2');
-    await expect(page.getByTestId('next-label')).toHaveText('Boss wave');
+    await expect(page.getByTestId('next-label')).toHaveText('Boss');
+    await expect(page.getByTestId('batch-num')).toHaveText('2 left');
+    await expect(page.locator('#boss .boss-hint')).toHaveText('Touch two fuse fruit together to blow them up!');
     // Danger and boss pills share the top stack without overlapping when both are live.
     await page.evaluate(() => window.__fruitJumble.setOverfill(1.2));
     await waitFrames(page, 2);
@@ -1003,26 +1053,23 @@ test.describe('phone gameplay', () => {
     expect(snap.batches).toBe(5, 'no normal batch arrives while the boss wave is active');
     expect(snap.bossTimer).toBeLessThan(timerBefore);
 
-    // Annihilate the pair via debug placement and verify scoring + wave clear UI.
-    const cleared = await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.newGame('e2e-boss-clear-end');
-      si.start();
-      return si.snapshot().status;
-    });
-    void cleared;
-    await page.waitForFunction(() => window.__fruitJumble.snapshot().status === 'playing');
+    // Clear the spawned fuse fruit bodies while the wave stays active, then test 10s/5s milestones.
+    await page.evaluate(() => window.__fruitJumble.clearBodies());
+    snap = await debugStep(page, 10.4);
+    expect(snap.status).toBe('playing');
+    expect(snap.bossTimer).toBeLessThanOrEqual(10);
+    await expect(page.locator('#live')).toContainText('10 seconds left');
+    snap = await debugStep(page, 4.8);
+    expect(snap.bossTimer).toBeLessThanOrEqual(5);
+    await expect(page.locator('#live')).toContainText('5 seconds left');
+
+    // A controlled touching fuse pair annihilates, clears the wave, awards 75 total and restores HUD.
     await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(true);
-      si.setTilt(0, 0);
-      si.clearSpawns();
-      for (let i = 0; i < 4; i++) si.nextBatch();
-      si.clearSpawns(); // wave is active; no boss fruit left in the spawn queue
-      const floor = si.world.FLOOR_Y;
-      const r = si.tiers[si.config.BOSS_TIER].r;
-      si.addBossFruit(180, floor - r);
-      si.addBossFruit(180 + 2 * r, floor - r);
+      const fj = window.__fruitJumble;
+      const floor = fj.world.FLOOR_Y;
+      const r = fj.tiers[fj.config.BOSS_TIER].r;
+      fj.addBossFruit(180, floor - r);
+      fj.addBossFruit(180 + 2 * r, floor - r);
     });
     snap = await debugStep(page, 0.02);
     await waitFrames(page, 2);
@@ -1032,10 +1079,12 @@ test.describe('phone gameplay', () => {
     expect(snap.merges).toBe(0);
     expect(snap.bodies.filter((b) => b.boss).length).toBe(0);
     await expect(page.locator('#boss')).toBeHidden();
-    await expect(page.locator('#next-label')).toHaveText('Next batch');
+    await expect(page.getByTestId('next-label')).toHaveText('Dump early');
     await expect(page.getByTestId('batch-num')).toHaveText('#5');
-    await expect(page.locator('#live')).toContainText('Boss wave 1 cleared!');
-    await expect(page.locator('#live')).toContainText('Fuse fruit annihilated');
+    const liveAfterClear = await page.locator('#live').textContent();
+    expect(liveAfterClear).toContain('Fuse fruit annihilated. Plus 25. Score 25.');
+    expect(liveAfterClear).toContain('Boss wave 1 cleared! Plus 50. Score 75.');
+    expect(liveAfterClear.indexOf('Fuse fruit annihilated')).toBeLessThan(liveAfterClear.indexOf('Boss wave 1 cleared'));
     await expect(page.getByTestId('next-card')).toHaveAttribute('aria-disabled', 'false');
     expect(snap.nextBatchTimer).toBeGreaterThan(5);
     expect(errors).toEqual([]);
@@ -1047,13 +1096,13 @@ test.describe('phone gameplay', () => {
     await hideDebugPanel(page);
     await startPlaying(page);
     const scheduled = await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(true);
-      si.setTilt(0, 0);
-      si.clearSpawns();
-      for (let i = 0; i < 4; i++) si.nextBatch();
-      si.clearSpawns(); // leave the two fuse fruit unspawned; the countdown still runs out
-      return si.snapshot();
+      const fj = window.__fruitJumble;
+      fj.freeze(true);
+      fj.setTilt(0, 0);
+      fj.clearSpawns();
+      for (let i = 0; i < 4; i++) fj.nextBatch();
+      fj.clearSpawns(); // leave the two fuse fruit unspawned; the countdown still runs out
+      return fj.snapshot();
     });
     expect(scheduled.bossActive).toBe(true);
     const snap = await debugStep(page, scheduled.bossTimeLimit + 0.2);
@@ -1065,9 +1114,44 @@ test.describe('phone gameplay', () => {
     await expect(page.locator('#card-over')).toBeVisible();
     await expect(page.locator('#over-eyebrow')).toHaveText('Boss wave failed!');
     await expect(page.locator('#live')).toContainText('Boss wave failed. Game over.');
+    await expect(page.locator('#over-summary')).toContainText('Boss wave failed. Score 0.');
+    await expect(page.locator('.result-extra')).toContainText('Batches reached');
+    await expect(page.locator('#card-over')).toHaveAttribute('aria-describedby', 'over-eyebrow over-summary');
     await expect(page.locator('#boss')).toBeHidden();
     await expect(page.locator('#danger')).toBeHidden();
     await expect(page.getByTestId('over-batches')).toHaveText('5');
+    expect(errors).toEqual([]);
+  });
+
+  test('overfill during a boss wave keeps the Bin\'s full results and does not label it a boss failure', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'e2e-boss-overfill' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    await page.evaluate(() => {
+      const fj = window.__fruitJumble;
+      fj.freeze(true);
+      fj.setTilt(0, 0);
+      fj.clearSpawns();
+      for (let i = 0; i < 4; i++) fj.nextBatch();
+    });
+    let snap = await debugStep(page, 0.4);
+    expect(snap.bossActive).toBe(true);
+    expect(snap.bodies.filter((b) => b.boss).length).toBe(2);
+    snap = await page.evaluate(() => window.__fruitJumble.forceGameOver());
+    await waitFrames(page, 2);
+    expect(snap.status).toBe('over');
+    expect(snap.overReason).toBe('overfill');
+    expect(snap.bossActive).toBe(true);
+    await expect(page.locator('#overlay')).toHaveAttribute('data-screen', 'over');
+    await expect(page.locator('#over-eyebrow')).toHaveText("Bin's full!");
+    await expect(page.locator('#over-summary')).not.toContainText('Boss wave failed');
+    await expect(page.locator('#live')).not.toContainText('Boss wave failed');
+    await expect(page.getByTestId('next-label')).toHaveText('Next batch');
+    await expect(page.getByTestId('batch-num')).toHaveText('#5');
+    await expect(page.getByTestId('next-card')).toHaveAttribute('aria-label', 'Next batch');
+    await expect(page.locator('#boss')).toBeHidden();
+    await expect(page.locator('#danger')).toBeHidden();
     expect(errors).toEqual([]);
   });
 
@@ -1104,15 +1188,15 @@ test.describe('reduced motion preference', () => {
     expect(await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
     await startPlaying(page);
     const result = await page.evaluate(() => {
-      const si = window.__fruitJumble;
-      si.freeze(true);
-      si.setTilt(0, 0);
-      const floor = si.world.FLOOR_Y;
-      const r = si.tiers[0].r;
-      si.addFruit(0, 150, floor - r);
-      si.addFruit(0, 150 + 2 * r, floor - r);
+      const fj = window.__fruitJumble;
+      fj.freeze(true);
+      fj.setTilt(0, 0);
+      const floor = fj.world.FLOOR_Y;
+      const r = fj.tiers[0].r;
+      fj.addFruit(0, 150, floor - r);
+      fj.addFruit(0, 150 + 2 * r, floor - r);
       // 0.04 s is below the debug clear threshold, so the merge's cosmetic FX remain inspectable.
-      const snap = si.step(0.04);
+      const snap = fj.step(0.04);
       return { status: snap.status, score: snap.score, merges: snap.merges, fx: snap.fx };
     });
     expect(result.status).toBe('playing');

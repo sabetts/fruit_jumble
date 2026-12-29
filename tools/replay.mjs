@@ -70,7 +70,7 @@ state fingerprint. Any engine/RNG change that alters outcomes will fail the chec
 
 function printSummary(label, summary, run, hash) {
   console.log(
-    `${label}: ${summary.status}  time=${summary.time}s  batches=${summary.batches}  boss=${summary.bossRound}  merges=${summary.merges}  score=${summary.score}  top=${summary.maxTierName}  bodies=${summary.bodies}`
+    `${label}: ${summary.status}  time=${summary.time}s  batches=${summary.batches}  boss=${summary.bossRound}  merges=${summary.merges}  score=${summary.score}  top=${summary.maxTierName}  bodies=${summary.bodies}  end=${summary.overReason}`
   );
   console.log(
     `  steps=${run.steps}  actions=${run.actionsRun === undefined ? run.actions.length : run.actionsRun}  stateHash=${hash}`
@@ -85,8 +85,9 @@ async function main() {
   }
 
   if (args.writeFixture) {
+    if (!args.seed) throw new Error('replay: --write-fixture requires --seed SEED');
     const outPath = path.resolve(process.cwd(), args.writeFixture);
-    const seed = args.seed || 'fixture-' + Date.now().toString(36);
+    const seed = args.seed;
     const fixture = makeFixture(seed, { maxTime: args.maxTime });
     const selfCheck = verifyFixture(fixture);
     if (!selfCheck.ok) {
@@ -130,7 +131,7 @@ async function main() {
     maxSteps: Math.floor(args.maxTime / CONFIG.FIXED_DT)
   });
   const summary = summarize(run.state);
-  const problems = checkStateSanity(run.state);
+  const problems = [...new Set([...run.problems, ...checkStateSanity(run.state)])];
   if (run.state.status !== 'over') problems.push(`did not finish within ${args.maxTime}s (status ${run.state.status})`);
   run.actionsRun = run.actions.length;
   if (!args.quiet) printSummary(`replay seed "${args.seed}"`, summary, run, hashState(run.state));

@@ -6,15 +6,9 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-export const BOT_VERSION = 'tumble-v2';
+export const BOT_VERSION = 'tumble-v3';
 export const BOT_DECISION_INTERVAL = 0.25; // seconds between tilt decisions
 export const BOT_DECISION_STEPS = Math.round(BOT_DECISION_INTERVAL / CONFIG.FIXED_DT);
-const BOSS_JOSTLE = [
-  [0.866, -0.5],
-  [-0.866, -0.5],
-  [-0.866, -0.1],
-  [0.3, 0.8]
-];
 
 /**
  * Deterministic tilt bot used by the simulator and replay fixtures.
@@ -70,7 +64,9 @@ export function createBot() {
     const bodies = bossMode
       ? state.bodies.filter((b) => b.boss)
       : state.bodies.filter((b) => !b.boss && b.tier < tiers.MAX_TIER);
-    const danger = state.overfillTimer > 0 || dangerBodies(state).length > 0;
+    // During a boss wave only real overfill danger overrides pairing; fuse fruit themselves sit
+    // inside the safe ring and should not trigger the proactive near-rim bias.
+    const danger = bossMode ? state.overfillTimer > 0 : state.overfillTimer > 0 || dangerBodies(state).length > 0;
 
     // Danger: push straight down and slightly toward the middle of the bin.
     if (danger) {
@@ -98,14 +94,6 @@ export function createBot() {
       return { x: best.x, y: best.y };
     }
 
-    // Boss wave: sweep gravity left/right/down in a repeating jostle cycle to roll the
-    // fuse fruit around the crate until pairs collide. (Danger handling above still wins.)
-    if (bossMode) {
-      const elapsed = Math.max(0, CONFIG.BOSS_TIME_LIMIT - state.bossTimer);
-      const phase = Math.floor(elapsed / 0.6) % BOSS_JOSTLE.length;
-      return { x: BOSS_JOSTLE[phase][0], y: BOSS_JOSTLE[phase][1] };
-    }
-
     // Collect same-tier pairs.
     const pairs = [];
     for (let i = 0; i < bodies.length; i++) {
@@ -129,6 +117,8 @@ export function createBot() {
 
     let best = candidates[0];
     let bestScore = -Infinity;
+    const bossElapsed = bossMode ? Math.max(0, state.bossTimeLimit - state.bossTimer) : 0;
+    const kickPhase = bossMode ? Math.floor(bossElapsed / 1.2) % 3 : 0;
     for (const cand of candidates) {
       const gx = cand.g.x;
       const gy = cand.g.y;
@@ -145,6 +135,10 @@ export function createBot() {
         const closeness = 1 / (pair.dist + 30);
         const tierWeight = 1 + pair.tier * 0.2;
         score += align * align * closeness * pinBonus * tierWeight * 100;
+      }
+      // Boss waves: periodically add a horizontal jostle bias so jammed pairs roll free.
+      if (bossMode && kickPhase === 2) {
+        score += 6 * gx * (Math.floor(bossElapsed / 0.4) % 2 === 0 ? 1 : -1);
       }
       // Avoid pushing fruit up into the danger headroom unless nothing else scores.
       if (gy < -0.15) score *= 0.35;

@@ -2,9 +2,9 @@
   "version": 1,
   "description": "Tilt bot full game for seed \"fixture-smoke-1\"",
   "seed": "fixture-smoke-1",
-  "bot": "tumble-v2",
+  "bot": "tumble-v3",
   "fixedDt": "1/120",
-  "maxSteps": 36000,
+  "maxSteps": 72000,
   "actions": [
     {
       "step": 0,
@@ -278,93 +278,113 @@
     },
     {
       "step": 4350,
+      "tiltX": 0,
+      "tiltY": 0
+    },
+    {
+      "step": 4380,
       "tiltX": 0.866,
       "tiltY": -0.5
     },
     {
       "step": 4410,
-      "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 4440,
-      "tiltX": -0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 4470,
-      "tiltX": 0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 4500,
-      "tiltX": 0,
-      "tiltY": 0
-    },
-    {
-      "step": 4530,
-      "tiltX": -1,
-      "tiltY": 0
-    },
-    {
-      "step": 4560,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 4590,
-      "tiltX": -0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 4620,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 4650,
-      "tiltX": -0.966,
-      "tiltY": -0.259
-    },
-    {
-      "step": 4680,
-      "tiltX": 0,
-      "tiltY": 0
-    },
-    {
-      "step": 5430,
-      "tiltX": -0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 5460,
-      "tiltX": 0,
-      "tiltY": 0
-    },
-    {
-      "step": 5490,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 5550,
-      "tiltX": -0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 5580,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 5610,
+      "step": 4440,
       "tiltX": 0.5,
       "tiltY": 0.866
     },
     {
-      "step": 5640,
+      "step": 4470,
+      "tiltX": 0,
+      "tiltY": 0
+    },
+    {
+      "step": 4500,
+      "tiltX": 0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 4530,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 4560,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 4590,
+      "tiltX": 0,
+      "tiltY": 0
+    },
+    {
+      "step": 4620,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 4650,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 4680,
+      "tiltX": -1,
+      "tiltY": 0
+    },
+    {
+      "step": 4710,
+      "tiltX": -0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 4740,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 4770,
+      "tiltX": -0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 4800,
       "tiltX": -0.866,
       "tiltY": -0.5
+    },
+    {
+      "step": 4860,
+      "tiltX": 0,
+      "tiltY": 0
+    },
+    {
+      "step": 5550,
+      "tiltX": -0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 5580,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 5610,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 5640,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 5700,
+      "tiltX": 1,
+      "tiltY": 0
     },
     {
       "step": 5730,
@@ -373,38 +393,53 @@
     },
     {
       "step": 5760,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "tiltX": -0.259,
+      "tiltY": 0.966
     },
     {
       "step": 5790,
-      "tiltX": -0.966,
-      "tiltY": -0.259
+      "tiltX": 0.5,
+      "tiltY": 0.866
     },
     {
       "step": 5820,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 6420,
-      "tiltX": -0.966,
-      "tiltY": -0.259
-    },
-    {
-      "step": 6450,
-      "tiltX": -1,
-      "tiltY": 0
-    },
-    {
-      "step": 6480,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
+      "step": 5880,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 5910,
+      "tiltX": -0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 5940,
+      "tiltX": -0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 6030,
+      "tiltX": -0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 6090,
+      "tiltX": -0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 6210,
+      "tiltX": -0.866,
+      "tiltY": -0.5
+    },
+    {
       "step": 6540,
-      "tiltX": 0.5,
-      "tiltY": 0.866
+      "tiltX": 0.966,
+      "tiltY": 0.259
     },
     {
       "step": 6570,
@@ -412,198 +447,328 @@
       "tiltY": 0.259
     },
     {
+      "step": 6600,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
       "step": 6630,
-      "tiltX": -0.966,
-      "tiltY": -0.259
+      "tiltX": -0.5,
+      "tiltY": 0.866
     },
     {
       "step": 6660,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 6690,
-      "tiltX": -1,
-      "tiltY": 0
-    },
-    {
-      "step": 6720,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 6780,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 7320,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 7350,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 7380,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 7410,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 7440,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 7470,
-      "tiltX": 0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 7500,
-      "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 7530,
-      "tiltX": 0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 7560,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 7620,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 7650,
-      "tiltX": -0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 7770,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 7830,
-      "tiltX": 0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 7860,
-      "tiltX": 0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 8010,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 8160,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 8250,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 8280,
-      "tiltX": 0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 8340,
-      "tiltX": -1,
-      "tiltY": 0
-    },
-    {
-      "step": 8370,
-      "tiltX": 0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 8400,
       "tiltX": 1,
       "tiltY": 0
     },
     {
-      "step": 8460,
-      "tiltX": 0.707,
-      "tiltY": 0.707
+      "step": 6690,
+      "tiltX": 0.966,
+      "tiltY": -0.259
     },
     {
-      "step": 8520,
+      "step": 6720,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 6750,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 6780,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 6810,
       "tiltX": -0.707,
       "tiltY": 0.707
     },
     {
-      "step": 8550,
+      "step": 7020,
       "tiltX": -0.5,
       "tiltY": 0.866
     },
     {
-      "step": 8640,
-      "tiltX": 0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 9030,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 9060,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 9090,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 9120,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 9180,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 9270,
+      "step": 7260,
       "tiltX": -0.707,
-      "tiltY": -0.707
+      "tiltY": 0.707
     },
     {
-      "step": 10110,
-      "tiltX": 0.866,
-      "tiltY": 0.5
+      "step": 7380,
+      "tiltX": -0.5,
+      "tiltY": 0.866
     },
     {
-      "step": 10140,
+      "step": 7470,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 10170,
+      "step": 7500,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 7530,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 7560,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 7590,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 7650,
       "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 7680,
+      "tiltX": 0,
+      "tiltY": 0
+    },
+    {
+      "step": 7710,
+      "tiltX": 0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 7740,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 7800,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 7830,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 7920,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 7950,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 8040,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 8070,
+      "tiltX": 1,
+      "tiltY": 0
+    },
+    {
+      "step": 8100,
+      "tiltX": 0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 8250,
+      "tiltX": 1,
+      "tiltY": 0
+    },
+    {
+      "step": 8310,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 8340,
+      "tiltX": 1,
+      "tiltY": 0
+    },
+    {
+      "step": 8370,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 8400,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 8430,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 8460,
+      "tiltX": 0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 8520,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 8550,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 8580,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 8610,
+      "tiltX": 0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 8670,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 8700,
+      "tiltX": 0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 8760,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 8790,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 8820,
+      "tiltX": 0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 8850,
+      "tiltX": 0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 8880,
+      "tiltX": 0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 8940,
+      "tiltX": 0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 9180,
+      "tiltX": -1,
+      "tiltY": 0
+    },
+    {
+      "step": 9210,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 9240,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 9270,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 9300,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 9360,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 9390,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 9510,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 9540,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 9570,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 9630,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 9660,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 9690,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 9720,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 9750,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 9780,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 10110,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 10140,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 10170,
+      "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
@@ -613,128 +778,163 @@
     },
     {
       "step": 10230,
-      "tiltX": 0.966,
+      "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
       "step": 10260,
+      "tiltX": 0,
+      "tiltY": 0
+    },
+    {
+      "step": 10290,
+      "tiltX": 0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 10350,
       "tiltX": 0.866,
       "tiltY": -0.5
     },
     {
-      "step": 10290,
+      "step": 10380,
       "tiltX": 0.707,
       "tiltY": -0.707
-    },
-    {
-      "step": 10320,
-      "tiltX": 0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 10380,
-      "tiltX": 0.866,
-      "tiltY": 0.5
     },
     {
       "step": 10410,
-      "tiltX": 0.707,
-      "tiltY": -0.707
+      "tiltX": -0.707,
+      "tiltY": 0.707
     },
     {
       "step": 10440,
-      "tiltX": 0.966,
-      "tiltY": 0.259
+      "tiltX": 0.5,
+      "tiltY": 0.866
     },
     {
       "step": 10470,
-      "tiltX": 0.259,
-      "tiltY": 0.966
+      "tiltX": -0.707,
+      "tiltY": 0.707
     },
     {
       "step": 10500,
-      "tiltX": 0.707,
-      "tiltY": -0.707
+      "tiltX": -0.866,
+      "tiltY": 0.5
     },
     {
-      "step": 10620,
+      "step": 10560,
       "tiltX": -0.707,
       "tiltY": 0.707
     },
     {
       "step": 10680,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "tiltX": 0.259,
+      "tiltY": 0.966
     },
     {
-      "step": 10710,
-      "tiltX": -0.707,
-      "tiltY": 0.707
+      "step": 10740,
+      "tiltX": -0.259,
+      "tiltY": 0.966
     },
     {
       "step": 10770,
       "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 10890,
-      "tiltX": -0.5,
-      "tiltY": 0.866
+      "tiltY": -0.5
     },
     {
       "step": 10920,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "tiltX": 1,
+      "tiltY": 0
     },
     {
       "step": 10950,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 11040,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 11070,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 11130,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 11190,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 11550,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 11640,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 11670,
-      "tiltX": -0.5,
+      "step": 10980,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 11010,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 11040,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 11070,
+      "tiltX": 0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 11100,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 11130,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 11160,
+      "tiltX": 0.5,
       "tiltY": 0.866
     },
     {
-      "step": 11700,
-      "tiltX": -0.259,
+      "step": 11280,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 11310,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 11400,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 11430,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 11460,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 11520,
+      "tiltX": 0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 11550,
+      "tiltX": 0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 11580,
+      "tiltX": 0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 11640,
+      "tiltX": 0.259,
       "tiltY": 0.966
     },
     {
       "step": 11730,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "tiltX": 0.5,
+      "tiltY": 0.866
     },
     {
       "step": 11760,
@@ -743,261 +943,231 @@
     },
     {
       "step": 11790,
-      "tiltX": -0.5,
-      "tiltY": 0.866
+      "tiltX": 0.966,
+      "tiltY": 0.259
     },
     {
       "step": 11820,
-      "tiltX": -0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 11880,
-      "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 12360,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 12390,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 12420,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 12480,
-      "tiltX": 0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 12510,
       "tiltX": 0.866,
       "tiltY": 0.5
     },
     {
-      "step": 12570,
-      "tiltX": 0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 12630,
+      "step": 11850,
       "tiltX": 0.5,
       "tiltY": 0.866
     },
     {
-      "step": 12660,
-      "tiltX": 0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 12750,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 12780,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 12810,
-      "tiltX": -1,
-      "tiltY": 0
-    },
-    {
-      "step": 12870,
-      "tiltX": -0.966,
-      "tiltY": -0.259
-    },
-    {
-      "step": 12930,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 12990,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 13050,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 13080,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 13140,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 13230,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 13290,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 13350,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 13440,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 13500,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 13590,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 13650,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 13710,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 13740,
-      "tiltX": -0.966,
-      "tiltY": -0.259
-    },
-    {
-      "step": 13800,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 14070,
-      "tiltX": -0.966,
-      "tiltY": -0.259
-    },
-    {
-      "step": 14100,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 14130,
-      "tiltX": -0.966,
-      "tiltY": -0.259
-    },
-    {
-      "step": 14370,
+      "step": 11880,
       "tiltX": 1,
       "tiltY": 0
     },
     {
-      "step": 14400,
-      "tiltX": -0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 14430,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 14460,
+      "step": 11910,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 14490,
-      "tiltX": -0.5,
+      "step": 11940,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 12060,
+      "tiltX": 0.5,
       "tiltY": 0.866
     },
     {
-      "step": 14520,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "step": 12210,
+      "tiltX": 0,
+      "tiltY": 0
     },
     {
-      "step": 14550,
-      "tiltX": -0.707,
+      "step": 12330,
+      "tiltX": 0.707,
       "tiltY": 0.707
     },
     {
-      "step": 14580,
-      "tiltX": -0.259,
-      "tiltY": 0.966
+      "step": 12360,
+      "tiltX": 0.5,
+      "tiltY": 0.866
     },
     {
-      "step": 15030,
+      "step": 12390,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 15060,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 15090,
-      "tiltX": -0.259,
+      "step": 12420,
+      "tiltX": 0.259,
       "tiltY": 0.966
     },
     {
-      "step": 15120,
-      "tiltX": -0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 15210,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 15270,
+      "step": 12450,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
-      "step": 15300,
+      "step": 12510,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 12540,
+      "tiltX": 0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 12630,
+      "tiltX": -1,
+      "tiltY": 0
+    },
+    {
+      "step": 12690,
       "tiltX": -0.866,
       "tiltY": 0.5
     },
     {
-      "step": 15330,
+      "step": 12720,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 12750,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 12780,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 12840,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 13020,
+      "tiltX": 0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 13050,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 13080,
+      "tiltX": 0,
+      "tiltY": 0
+    },
+    {
+      "step": 13110,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 13140,
       "tiltX": -0.707,
       "tiltY": 0.707
     },
     {
-      "step": 15360,
+      "step": 13770,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 13800,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 13920,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 13950,
+      "tiltX": 0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 13980,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 14010,
+      "tiltX": 1,
+      "tiltY": 0
+    },
+    {
+      "step": 14040,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 14340,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 14370,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 14490,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 14520,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 14550,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 14580,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 14610,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 14970,
       "tiltX": -0.5,
       "tiltY": 0.866
     },
     {
-      "step": 15390,
+      "step": 15000,
       "tiltX": -0.707,
-      "tiltY": -0.707
+      "tiltY": 0.707
     },
     {
-      "step": 15420,
+      "step": 15030,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 15090,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 15180,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 15210,
       "tiltX": -0.5,
       "tiltY": 0.866
     },
@@ -1007,164 +1177,114 @@
       "tiltY": 0.966
     },
     {
-      "step": 15480,
-      "tiltX": 1,
-      "tiltY": 0
-    },
-    {
       "step": 15510,
-      "tiltX": 0.259,
-      "tiltY": 0.966
+      "tiltX": -0.966,
+      "tiltY": 0.259
     },
     {
       "step": 15540,
-      "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 15570,
-      "tiltX": 0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 15600,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 15630,
-      "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 15660,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 15690,
-      "tiltX": -1,
-      "tiltY": 0
-    },
-    {
-      "step": 15750,
-      "tiltX": 0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 15780,
-      "tiltX": 0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 15810,
-      "tiltX": 0.707,
+      "step": 15570,
+      "tiltX": -0.707,
       "tiltY": 0.707
     },
     {
-      "step": 15870,
-      "tiltX": -0.707,
-      "tiltY": -0.707
+      "step": 15600,
+      "tiltX": -0.5,
+      "tiltY": 0.866
     },
     {
-      "step": 15900,
+      "step": 15630,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 15990,
       "tiltX": -0.866,
       "tiltY": 0.5
     },
     {
-      "step": 15990,
+      "step": 16020,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 16050,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
       "step": 16080,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 16110,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 16140,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 16170,
-      "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 16200,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 16230,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 16260,
       "tiltX": -0.707,
       "tiltY": -0.707
     },
     {
-      "step": 16320,
-      "tiltX": 0.966,
-      "tiltY": 0.259
+      "step": 16110,
+      "tiltX": 0.259,
+      "tiltY": 0.966
     },
     {
-      "step": 16380,
-      "tiltX": -0.866,
-      "tiltY": 0.5
+      "step": 16140,
+      "tiltX": 0.707,
+      "tiltY": 0.707
     },
     {
-      "step": 16440,
-      "tiltX": -0.966,
-      "tiltY": -0.259
+      "step": 16230,
+      "tiltX": 0.5,
+      "tiltY": 0.866
     },
     {
-      "step": 16470,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 16530,
-      "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 16560,
-      "tiltX": 1,
-      "tiltY": 0
-    },
-    {
-      "step": 16620,
+      "step": 16290,
       "tiltX": 0.866,
       "tiltY": -0.5
     },
     {
-      "step": 16680,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "step": 16320,
+      "tiltX": -0.707,
+      "tiltY": -0.707
     },
     {
-      "step": 16710,
-      "tiltX": -0.866,
+      "step": 16380,
+      "tiltX": 0.866,
       "tiltY": -0.5
     },
     {
-      "step": 16740,
+      "step": 16410,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 16440,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
-      "step": 16770,
+      "step": 16560,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 16620,
       "tiltX": 0.966,
       "tiltY": 0.259
+    },
+    {
+      "step": 16680,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 16710,
+      "tiltX": -0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 16770,
+      "tiltX": 0.866,
+      "tiltY": -0.5
     },
     {
       "step": 16800,
@@ -1172,114 +1292,119 @@
       "tiltY": 0.259
     },
     {
-      "step": 16830,
-      "tiltX": 0.3,
-      "tiltY": 0.8
+      "step": 16860,
+      "tiltX": 1,
+      "tiltY": 0
     },
     {
       "step": 16890,
+      "tiltX": 0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 16950,
       "tiltX": 0.866,
       "tiltY": -0.5
     },
     {
       "step": 16980,
       "tiltX": -0.866,
-      "tiltY": -0.5
+      "tiltY": 0.5
     },
     {
-      "step": 17040,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 17070,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 17100,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 17130,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 17190,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 17250,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 17310,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 17370,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 17430,
-      "tiltX": 0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 17460,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 17520,
+      "step": 17010,
       "tiltX": -0.259,
       "tiltY": 0.966
     },
     {
-      "step": 17940,
+      "step": 17040,
+      "tiltX": 0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 17100,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 17130,
       "tiltX": -0.707,
       "tiltY": 0.707
     },
     {
-      "step": 17970,
+      "step": 17190,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 17520,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 17550,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 17580,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 17610,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 17640,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 17670,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 17700,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 17730,
       "tiltX": -0.259,
       "tiltY": 0.966
     },
     {
       "step": 18000,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 18060,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 18120,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 18150,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 18030,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 18060,
-      "tiltX": -0.707,
+      "step": 18180,
+      "tiltX": 0.707,
       "tiltY": 0.707
     },
     {
-      "step": 18090,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 18120,
-      "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 18150,
-      "tiltX": -0.707,
-      "tiltY": 0.707
+      "step": 18210,
+      "tiltX": -0.966,
+      "tiltY": 0.259
     },
     {
       "step": 18270,
@@ -1287,34 +1412,54 @@
       "tiltY": 0.866
     },
     {
-      "step": 18480,
+      "step": 18300,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 18330,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 18360,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 18450,
       "tiltX": -0.866,
       "tiltY": 0.5
     },
     {
+      "step": 18480,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
       "step": 18510,
-      "tiltX": 0.966,
-      "tiltY": 0.259
+      "tiltX": 0.707,
+      "tiltY": 0.707
     },
     {
       "step": 18540,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "tiltX": 0.5,
+      "tiltY": 0.866
     },
     {
       "step": 18570,
-      "tiltX": -0.966,
-      "tiltY": -0.259
+      "tiltX": 0.707,
+      "tiltY": 0.707
     },
     {
       "step": 18600,
-      "tiltX": -0.707,
-      "tiltY": -0.707
+      "tiltX": -0.259,
+      "tiltY": 0.966
     },
     {
       "step": 18630,
-      "tiltX": -0.259,
-      "tiltY": 0.966
+      "tiltX": -0.966,
+      "tiltY": 0.259
     },
     {
       "step": 18660,
@@ -1322,94 +1467,114 @@
       "tiltY": 0.866
     },
     {
-      "step": 18990,
+      "step": 18690,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 18750,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 18780,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
-      "step": 19020,
-      "tiltX": -0.707,
+      "step": 18810,
+      "tiltX": 0.707,
       "tiltY": 0.707
     },
     {
-      "step": 19080,
-      "tiltX": 0.966,
-      "tiltY": 0.259
+      "step": 18870,
+      "tiltX": 0.866,
+      "tiltY": 0.5
     },
     {
-      "step": 19110,
-      "tiltX": -0.707,
+      "step": 18900,
+      "tiltX": 0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 18930,
+      "tiltX": 0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 18960,
+      "tiltX": 0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 18990,
+      "tiltX": 0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 19020,
+      "tiltX": 0.707,
       "tiltY": -0.707
     },
     {
-      "step": 19200,
-      "tiltX": 0.966,
-      "tiltY": 0.259
+      "step": 19050,
+      "tiltX": 0.866,
+      "tiltY": -0.5
     },
     {
-      "step": 19260,
+      "step": 19140,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 19170,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
       "step": 19290,
-      "tiltX": -0.966,
-      "tiltY": -0.259
+      "tiltX": 0.866,
+      "tiltY": 0.5
     },
     {
       "step": 19320,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 19350,
-      "tiltX": -0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 19380,
-      "tiltX": 0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 19410,
-      "tiltX": -0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 19440,
-      "tiltX": 0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 19470,
-      "tiltX": 0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 19500,
-      "tiltX": 0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 19530,
-      "tiltX": 0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 19560,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 19590,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "step": 19350,
+      "tiltX": 0.707,
+      "tiltY": 0.707
     },
     {
-      "step": 19650,
-      "tiltX": -0.966,
-      "tiltY": -0.259
+      "step": 19380,
+      "tiltX": 0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 19410,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 19470,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 19500,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 19680,
+      "tiltX": 0,
+      "tiltY": 0
+    },
+    {
+      "step": 19710,
+      "tiltX": 1,
+      "tiltY": 0
     },
     {
       "step": 19740,
@@ -1418,143 +1583,208 @@
     },
     {
       "step": 19770,
-      "tiltX": -0.866,
-      "tiltY": -0.5
+      "tiltX": 0.707,
+      "tiltY": 0.707
     },
     {
-      "step": 19920,
-      "tiltX": -0.966,
-      "tiltY": -0.259
+      "step": 19800,
+      "tiltX": 0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 19830,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 19890,
+      "tiltX": 0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 19950,
+      "tiltX": 0.707,
+      "tiltY": -0.707
     },
     {
       "step": 20010,
+      "tiltX": -0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 20040,
+      "tiltX": 0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 20070,
       "tiltX": 0.866,
       "tiltY": -0.5
     },
     {
-      "step": 20070,
+      "step": 20100,
+      "tiltX": 0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 20130,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
       "step": 20160,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 20220,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 20310,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 20370,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 20400,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 20430,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 20460,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 20520,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 20580,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 20670,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 20730,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 20820,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 20880,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 20940,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 20970,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 21030,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 21090,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 21120,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 21180,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 21210,
-      "tiltX": 0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 21240,
       "tiltX": -0.259,
       "tiltY": 0.966
     },
     {
-      "step": 21750,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 21780,
+      "step": 20190,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
-      "step": 21810,
+      "step": 20220,
+      "tiltX": -1,
+      "tiltY": 0
+    },
+    {
+      "step": 20250,
+      "tiltX": -0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 20730,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 20760,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 20790,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 20820,
       "tiltX": 0.966,
       "tiltY": 0.259
+    },
+    {
+      "step": 20880,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 20940,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 20970,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 21030,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 21060,
+      "tiltX": -0.866,
+      "tiltY": -0.5
+    },
+    {
+      "step": 21120,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 21150,
+      "tiltX": -0.966,
+      "tiltY": -0.259
+    },
+    {
+      "step": 21180,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 21210,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 21270,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 21330,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 21360,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 21390,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 21420,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 21450,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 21480,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 21510,
+      "tiltX": -0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 21600,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 21660,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 21690,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 21720,
+      "tiltX": -1,
+      "tiltY": 0
+    },
+    {
+      "step": 21780,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 21810,
+      "tiltX": 0.5,
+      "tiltY": 0.866
     },
     {
       "step": 21840,
@@ -1563,13 +1793,13 @@
     },
     {
       "step": 21870,
-      "tiltX": -1,
-      "tiltY": 0
+      "tiltX": -0.5,
+      "tiltY": 0.866
     },
     {
       "step": 21900,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "tiltX": 0.707,
+      "tiltY": 0.707
     },
     {
       "step": 21930,
@@ -1577,74 +1807,39 @@
       "tiltY": 0.259
     },
     {
-      "step": 21960,
-      "tiltX": -0.707,
-      "tiltY": 0.707
-    },
-    {
       "step": 21990,
-      "tiltX": -0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 22050,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 22110,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
-      "step": 22170,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 22200,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 22230,
+      "step": 22020,
       "tiltX": -0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 22260,
-      "tiltX": 0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 22290,
-      "tiltX": 0.707,
       "tiltY": 0.707
     },
     {
-      "step": 22320,
-      "tiltX": -0.5,
-      "tiltY": 0.866
+      "step": 22080,
+      "tiltX": 0.259,
+      "tiltY": 0.966
     },
     {
-      "step": 22350,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 22380,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 22410,
+      "step": 22140,
       "tiltX": -0.259,
       "tiltY": 0.966
     },
     {
-      "step": 22440,
+      "step": 22380,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 22410,
       "tiltX": 0.966,
       "tiltY": 0.259
+    },
+    {
+      "step": 22440,
+      "tiltX": -0.707,
+      "tiltY": 0.707
     },
     {
       "step": 22470,
@@ -1653,394 +1848,390 @@
     },
     {
       "step": 22500,
-      "tiltX": -0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 22530,
-      "tiltX": -0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 22560,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 22590,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 22620,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 22650,
-      "tiltX": -0.259,
-      "tiltY": 0.966
-    },
-    {
-      "step": 22680,
-      "tiltX": -0.5,
-      "tiltY": 0.866
-    },
-    {
-      "step": 22800,
       "tiltX": -0.707,
       "tiltY": 0.707
     },
     {
-      "step": 22830,
+      "step": 22560,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 22710,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 22860,
       "tiltX": -0.5,
       "tiltY": 0.866
     },
     {
-      "step": 22860,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
       "step": 22890,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "tiltX": 0,
+      "tiltY": 0
     },
     {
       "step": 22920,
-      "tiltX": 0.966,
-      "tiltY": 0.259
+      "tiltX": -0.707,
+      "tiltY": -0.707
     },
     {
       "step": 22950,
-      "tiltX": 0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 22980,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
       "step": 23010,
-      "tiltX": 0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 23040,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 23100,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 23160,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 23190,
-      "tiltX": 0.707,
-      "tiltY": -0.707
-    },
-    {
-      "step": 23220,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 23280,
       "tiltX": 0.966,
       "tiltY": -0.259
     },
     {
-      "step": 23310,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 23340,
-      "tiltX": 1,
-      "tiltY": 0
-    },
-    {
-      "step": 23370,
-      "tiltX": 0.707,
-      "tiltY": 0.707
-    },
-    {
-      "step": 23400,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 23430,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 23460,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 23490,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 23520,
-      "tiltX": 0.866,
-      "tiltY": 0.5
-    },
-    {
-      "step": 23550,
+      "step": 23040,
       "tiltX": -0.866,
       "tiltY": 0.5
     },
     {
-      "step": 23580,
-      "tiltX": -0.966,
-      "tiltY": 0.259
+      "step": 23100,
+      "tiltX": -0.5,
+      "tiltY": 0.866
     },
     {
-      "step": 23640,
+      "step": 23130,
       "tiltX": 0.259,
       "tiltY": 0.966
     },
     {
-      "step": 23670,
+      "step": 23640,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 23700,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 23730,
+      "tiltX": -0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 23760,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 23790,
       "tiltX": -0.866,
       "tiltY": 0.5
     },
     {
-      "step": 23850,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 23910,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 24000,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 24060,
-      "tiltX": 0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 24090,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
       "step": 24120,
-      "tiltX": 0.966,
-      "tiltY": 0.259
+      "tiltX": -0.707,
+      "tiltY": 0.707
     },
     {
       "step": 24150,
-      "tiltX": 0.3,
-      "tiltY": 0.8
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 24180,
+      "tiltX": -0.966,
+      "tiltY": 0.259
     },
     {
       "step": 24210,
-      "tiltX": 0.866,
-      "tiltY": -0.5
+      "tiltX": 0.966,
+      "tiltY": 0.259
     },
     {
       "step": 24270,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 24300,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
       "step": 24330,
-      "tiltX": -0.866,
-      "tiltY": -0.5
+      "tiltX": -0.259,
+      "tiltY": 0.966
     },
     {
-      "step": 24360,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 24420,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 24510,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 24570,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 24600,
+      "step": 24690,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 24690,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
       "step": 24720,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 24780,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 24870,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
+      "step": 24750,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 24780,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 24810,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 24840,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 24870,
+      "tiltX": -0.707,
+      "tiltY": 0.707
+    },
+    {
       "step": 24900,
-      "tiltX": -0.866,
-      "tiltY": -0.5
+      "tiltX": -0.966,
+      "tiltY": 0.259
     },
     {
       "step": 24930,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
-      "step": 24960,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
       "step": 24990,
-      "tiltX": 0.3,
-      "tiltY": 0.8
-    },
-    {
-      "step": 25080,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 25140,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
-      "step": 25200,
-      "tiltX": -0.866,
-      "tiltY": -0.5
+      "step": 25080,
+      "tiltX": 0.966,
+      "tiltY": 0.259
     },
     {
-      "step": 25230,
-      "tiltX": -0.866,
-      "tiltY": -0.1
+      "step": 25110,
+      "tiltX": 0.259,
+      "tiltY": 0.966
     },
     {
-      "step": 25290,
-      "tiltX": 0.3,
-      "tiltY": 0.8
+      "step": 25140,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 25260,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 25320,
+      "tiltX": 0.966,
+      "tiltY": 0.259
     },
     {
       "step": 25350,
-      "tiltX": 0.866,
-      "tiltY": -0.5
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 25380,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 25410,
+      "tiltX": 0.966,
+      "tiltY": -0.259
     },
     {
       "step": 25440,
+      "tiltX": 0.5,
+      "tiltY": 0.866
+    },
+    {
+      "step": 25470,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
       "step": 25500,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 25530,
+      "tiltX": 0.707,
+      "tiltY": 0.707
+    },
+    {
+      "step": 25740,
+      "tiltX": 0,
+      "tiltY": 0
+    },
+    {
+      "step": 25770,
+      "tiltX": -1,
+      "tiltY": 0
+    },
+    {
+      "step": 25800,
       "tiltX": 0.966,
       "tiltY": 0.259
     },
     {
-      "step": 25590,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 25650,
-      "tiltX": 0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 25680,
-      "tiltX": -0.966,
-      "tiltY": 0.259
-    },
-    {
-      "step": 25740,
-      "tiltX": -0.866,
-      "tiltY": -0.5
-    },
-    {
-      "step": 25800,
-      "tiltX": -0.866,
-      "tiltY": -0.1
-    },
-    {
       "step": 25860,
-      "tiltX": 0.3,
-      "tiltY": 0.8
+      "tiltX": 0.707,
+      "tiltY": -0.707
+    },
+    {
+      "step": 25890,
+      "tiltX": -0.966,
+      "tiltY": 0.259
     },
     {
       "step": 25950,
-      "tiltX": 0.866,
-      "tiltY": -0.5
+      "tiltX": -0.707,
+      "tiltY": 0.707
     },
     {
-      "step": 26010,
+      "step": 25980,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 26520,
       "tiltX": -0.966,
       "tiltY": 0.259
     },
     {
-      "step": 26070,
+      "step": 26550,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 26610,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 26670,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 26760,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 26790,
       "tiltX": -0.866,
-      "tiltY": -0.1
+      "tiltY": 0.5
     },
     {
-      "step": 26160,
-      "tiltX": 0.3,
-      "tiltY": 0.8
+      "step": 26820,
+      "tiltX": 0.259,
+      "tiltY": 0.966
     },
     {
-      "step": 26220,
-      "tiltX": 0.866,
-      "tiltY": -0.5
+      "step": 26880,
+      "tiltX": -0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 26910,
+      "tiltX": 0.259,
+      "tiltY": 0.966
+    },
+    {
+      "step": 27090,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27150,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27210,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27240,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27300,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27360,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27480,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27510,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27570,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27600,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27690,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27720,
+      "tiltX": -0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27750,
+      "tiltX": -0.866,
+      "tiltY": 0.5
+    },
+    {
+      "step": 27780,
+      "tiltX": 0.966,
+      "tiltY": 0.259
+    },
+    {
+      "step": 27870,
+      "tiltX": -0.966,
+      "tiltY": 0.259
     }
   ],
   "expected": {
     "status": "over",
-    "steps": 26305,
-    "score": 2956,
-    "batches": 30,
-    "bossRound": 6,
-    "merges": 264,
+    "steps": 27948,
+    "score": 3911,
+    "batches": 38,
+    "bossRound": 7,
+    "merges": 348,
     "maxTier": 9,
-    "time": 219.2083,
-    "stateHash": "cyrb53:6413b3d751bcf"
+    "overReason": "overfill",
+    "time": 232.9,
+    "stateHash": "cyrb53:1fea56b3d11221"
   }
 }
