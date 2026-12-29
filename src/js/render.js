@@ -623,6 +623,126 @@
     ctx.restore();
   }
 
+  /** Special fuse/boss fruit art: dark plum berry with glowing cracks, flame crown and bright face. */
+  function drawBossFruit(ctx, x, y, R, angle) {
+    if (!(R > 0)) return;
+    const ink = 'rgba(43,27,46,0.86)';
+    ctx.save();
+    ctx.translate(x, y);
+    if (angle) ctx.rotate(angle);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Soft fiery aura.
+    const aura = ctx.createRadialGradient(0, 0, R * 0.7, 0, 0, R * 1.32);
+    aura.addColorStop(0, 'rgba(255,138,61,0.34)');
+    aura.addColorStop(1, 'rgba(255,138,61,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 1.32, 0, TAU);
+    ctx.fill();
+
+    // Flame tufts behind the top of the body (decorative, inside the 1.3R sprite cache).
+    const tufts = [-0.72, -0.36, 0, 0.36, 0.72];
+    for (let i = 0; i < tufts.length; i++) {
+      const a = -Math.PI / 2 + tufts[i];
+      const baseR = R * 0.92;
+      const tipR = R * (1.2 - Math.abs(tufts[i]) * 0.07);
+      const w = R * 0.16;
+      const bx = Math.cos(a) * baseR;
+      const by = Math.sin(a) * baseR;
+      const tx = Math.cos(a) * tipR;
+      const ty = Math.sin(a) * tipR;
+      const px = -Math.sin(a) * w;
+      const py = Math.cos(a) * w;
+      ctx.beginPath();
+      ctx.moveTo(bx + px, by + py);
+      ctx.lineTo(tx, ty);
+      ctx.lineTo(bx - px, by - py);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? '#ff7a2f' : '#ffd23f';
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = R * 0.045;
+      ctx.stroke();
+    }
+
+    // Dark plum body.
+    const body = ctx.createRadialGradient(-R * 0.34, -R * 0.38, R * 0.06, 0, 0, R * 1.02);
+    body.addColorStop(0, '#a85a9c');
+    body.addColorStop(0.45, '#6a2f70');
+    body.addColorStop(1, '#2c1536');
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, TAU);
+    ctx.fillStyle = body;
+    ctx.fill();
+
+    // Glowing fissures and rim clipped to the body.
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, TAU);
+    ctx.clip();
+    const cracks = [
+      [[-0.74, -0.08], [-0.44, 0.12], [-0.56, 0.42], [-0.22, 0.56]],
+      [[0.72, 0.06], [0.44, -0.18], [0.52, -0.48], [0.24, -0.64]],
+      [[0.12, 0.94], [0.05, 0.6], [0.3, 0.42]]
+    ];
+    for (const crack of cracks) {
+      ctx.beginPath();
+      ctx.moveTo(crack[0][0] * R, crack[0][1] * R);
+      for (let k = 1; k < crack.length; k++) ctx.lineTo(crack[k][0] * R, crack[k][1] * R);
+      ctx.strokeStyle = 'rgba(255,122,47,0.65)';
+      ctx.lineWidth = R * 0.14;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd23f';
+      ctx.lineWidth = R * 0.07;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.9, 0, TAU);
+    ctx.strokeStyle = 'rgba(255,159,67,0.55)';
+    ctx.lineWidth = R * 0.1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(-R * 0.36, -R * 0.42, R * 0.22, R * 0.1, -0.5, 0, TAU);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fill();
+    ctx.restore();
+
+    // Bright face so it reads at small sizes.
+    const ex = R * 0.3;
+    const ey = -R * 0.02;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(side * ex, ey, R * 0.2, 0, TAU);
+      ctx.fillStyle = '#ffe9a8';
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = R * 0.045;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(side * ex, ey + R * 0.02, R * 0.09, 0, TAU);
+      ctx.fillStyle = '#2b1b2e';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(side * ex - R * 0.03, ey - R * 0.01, R * 0.028, 0, TAU);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(0, R * 0.22, R * 0.2, 0.12 * Math.PI, 0.88 * Math.PI);
+    ctx.strokeStyle = '#ffe9a8';
+    ctx.lineWidth = R * 0.065;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, TAU);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = Math.max(1.2, R * 0.055);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function fitView(canvas) {
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(1, rect.width);
@@ -975,6 +1095,38 @@
       return sprite;
     }
 
+    function getBossSprite(v) {
+      const def = tiers.LIST[CONFIG.BOSS_TIER];
+      const radiusPx = Math.round(def.r * v.dpr * v.scale * 10) / 10;
+      const key = `boss:${radiusPx}`;
+      let sprite = spriteCache.get(key);
+      if (sprite) return sprite;
+      if (spriteCache.size >= 48) spriteCache.clear();
+      const baseR = Math.max(1.5, radiusPx);
+      const scale = baseR / def.r;
+      const size = Math.ceil(baseR * 2.9) + 2;
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const octx = off.getContext('2d');
+      octx.translate(size / 2, size / 2);
+      octx.scale(scale, scale);
+      drawBossFruit(octx, 0, 0, def.r, 0);
+      sprite = { canvas: off, halfWorld: size / 2 / scale };
+      spriteCache.set(key, sprite);
+      return sprite;
+    }
+
+    function drawBossSpriteFast(ctx, x, y, angle, v, scale) {
+      const sprite = getBossSprite(v);
+      ctx.save();
+      ctx.translate(x, y);
+      if (angle) ctx.rotate(angle);
+      if (scale && scale !== 1) ctx.scale(scale, scale);
+      ctx.drawImage(sprite.canvas, -sprite.halfWorld, -sprite.halfWorld, sprite.halfWorld * 2, sprite.halfWorld * 2);
+      ctx.restore();
+    }
+
     function drawFruitFast(ctx, tierIndex, x, y, radius, angle, v, scale) {
       const def = tiers.LIST[tierIndex];
       const k = scale || 1;
@@ -1027,7 +1179,8 @@
       for (let i = 0; i < orderedBodies.length; i++) {
         const b = orderedBodies[i];
         const pop = fx && fx.getPopScale ? fx.getPopScale(b.id) : 1;
-        drawFruitFast(ctx, b.tier, b.x, b.y, b.r, b.angle, view, pop);
+        if (b.boss) drawBossSpriteFast(ctx, b.x, b.y, b.angle, view, pop);
+        else drawFruitFast(ctx, b.tier, b.x, b.y, b.r, b.angle, view, pop);
       }
       drawDangerLine(ctx, state, options);
       if (fx && fx.draw) fx.draw(ctx);

@@ -60,3 +60,25 @@ test('reduced motion suppresses pops and clears an in-flight pop when toggled', 
   assert.equal(toggled.getDebug().pops, 0);
   assert.equal(toggled.getPopScale(3), 1);
 });
+
+test('boss spawn, annihilation and clear effects respect reduced motion', () => {
+  const normal = fx.createFx();
+  normal.emitBossSpawn({ x: 100, y: 300, r: 32 });
+  normal.emitAnnihilate({ x: 150, y: 500, r: 32, gained: 25 });
+  normal.emitBossClear({ x: 150, y: 500, r: 32, bonus: 50 });
+  const state = normal.getDebug();
+  assert.ok(state.rings >= 3, 'boss events create rings');
+  assert.ok(state.texts >= 2, 'annihilate and clear create score texts');
+  assert.ok(state.particles > 0, 'normal motion shows particles');
+  assert.equal(state.shaking, true);
+
+  const reduced = fx.createFx({ reducedMotion: true });
+  reduced.emitBossSpawn({ x: 100, y: 300, r: 32 });
+  reduced.emitAnnihilate({ x: 150, y: 500, r: 32, gained: 25 });
+  reduced.emitBossClear({ x: 150, y: 500, r: 32, bonus: 50 });
+  const rstate = reduced.getDebug();
+  assert.ok(rstate.rings >= 3);
+  assert.ok(rstate.texts >= 2);
+  assert.equal(rstate.particles, 0);
+  assert.equal(rstate.shaking, false);
+});

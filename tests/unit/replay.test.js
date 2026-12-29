@@ -112,18 +112,18 @@ test('runtime sanity checks catch a transient mid-run corruption even when the f
   assert.deepEqual(checkStateSanity(run.state), [], 'final state itself is clean again');
 
   const overSpin = structuredClone(run.state);
-  overSpin.bodies = [{ id: 1, tier: 0, x: 240, y: 500, vx: 0, vy: 0, angle: 0, spin: CONFIG.MAX_SPIN + 1, r: 14, mass: 196, age: 0 }];
+  overSpin.bodies = [{ id: 1, tier: 0, x: 240, y: 500, vx: 0, vy: 0, angle: 0, spin: CONFIG.MAX_SPIN + 1, r: 14, mass: 196, age: 0, boss: false }];
   assert.match(checkStateSanity(overSpin)[0], /spin exceeds MAX_SPIN/);
 
   const outside = structuredClone(run.state);
-  outside.bodies = [{ id: 1, tier: 0, x: 240, y: 2, vx: 0, vy: 0, angle: 0, spin: 0, r: 14, mass: 196, age: 0 }];
+  outside.bodies = [{ id: 1, tier: 0, x: 240, y: 2, vx: 0, vy: 0, angle: 0, spin: 0, r: 14, mass: 196, age: 0, boss: false }];
   assert.match(checkStateSanity(outside).join(' '), /crosses ceiling/);
 
   const badTilt = structuredClone(run.state);
   badTilt.tiltX = 1.5;
   assert.match(checkStateSanity(badTilt).join(' '), /tiltX out of range/);
 
-  const base = { tier: 0, x: 200, y: 500, vx: 0, vy: 0, angle: 0, spin: 0, r: 14, mass: 196, age: 0 };
+  const base = { tier: 0, x: 200, y: 500, vx: 0, vy: 0, angle: 0, spin: 0, r: 14, mass: 196, age: 0, boss: false };
 
   const overTier = structuredClone(run.state);
   overTier.maxTier = 0;
@@ -132,13 +132,13 @@ test('runtime sanity checks catch a transient mid-run corruption even when the f
   assert.match(checkStateSanity(overTier).join(' '), /exceeds maxTier/);
 
   const badSpawns = structuredClone(run.state);
-  badSpawns.spawnQueue = [{ tier: 0, x: -100, vx: 0, vy: 200, spin: 0 }];
+  badSpawns.spawnQueue = [{ tier: 0, x: -100, vx: 0, vy: 200, spin: 0, boss: false }];
   assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec x out of bounds/);
-  badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 0, vy: 9999, spin: 0 }];
+  badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 0, vy: 9999, spin: 0, boss: false }];
   assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec vy out of range/);
-  badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 0, vy: 200, spin: 99 }];
+  badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 0, vy: 200, spin: 99, boss: false }];
   assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec spin out of range/);
-  badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 9999, vy: 200, spin: 0 }];
+  badSpawns.spawnQueue = [{ tier: 0, x: 200, vx: 9999, vy: 200, spin: 0, boss: false }];
   assert.match(checkStateSanity(badSpawns).join(' '), /spawn spec vx out of range/);
 
   const zeroId = structuredClone(run.state);
@@ -159,6 +159,19 @@ test('runtime sanity checks catch a transient mid-run corruption even when the f
   const badOverTime = structuredClone(run.state);
   badOverTime.overTime = -3;
   assert.match(checkStateSanity(badOverTime).join(' '), /invalid overTime/);
+
+  const badBoss = structuredClone(run.state);
+  badBoss.bossRemaining = badBoss.bossTotal + 1;
+  assert.match(checkStateSanity(badBoss).join(' '), /bossRemaining out of range/);
+  badBoss.bossRemaining = 0;
+  badBoss.overReason = 'explosion';
+  assert.match(checkStateSanity(badBoss).join(' '), /overReason invalid/);
+  const badBossBody = structuredClone(run.state);
+  badBossBody.bodies = [{ ...base, id: 1, boss: true, tier: 2 }];
+  assert.match(checkStateSanity(badBossBody).join(' '), /boss body 1 has wrong tier/);
+  const badBossSpawn = structuredClone(run.state);
+  badBossSpawn.spawnQueue = [{ tier: 3, x: 200, y: -100, vx: 0, vy: 0, spin: 0, boss: true }];
+  assert.match(checkStateSanity(badBossSpawn).join(' '), /boss spawn spec y out of bounds/);
 });
 
 test('verifyFixture rejects hollow, malformed, duplicate and unreachable fixtures', async () => {
@@ -205,11 +218,11 @@ test('verifyFixture rejects hollow, malformed, duplicate and unreachable fixture
 
   bad = clone();
   delete bad.bot;
-  expectSchemaFailure(bad, /bot must be "tumble-v1"/);
+  expectSchemaFailure(bad, /bot must be "tumble-v2"/);
 
   bad = clone();
   bad.bot = 'other';
-  expectSchemaFailure(bad, /bot must be "tumble-v1"/);
+  expectSchemaFailure(bad, /bot must be "tumble-v2"/);
 
   bad = clone();
   bad.description = '';

@@ -8,6 +8,7 @@ export const EXPECTED_KEYS = Object.freeze([
   'steps',
   'score',
   'batches',
+  'bossRound',
   'merges',
   'maxTier',
   'time',
@@ -27,6 +28,7 @@ export function summarize(state) {
     status: state.status,
     score: state.score,
     batches: state.batches,
+    bossRound: state.bossRound,
     merges: state.merges,
     maxTier: state.maxTier,
     maxTierName: tiers.LIST[state.maxTier].name,
@@ -46,11 +48,18 @@ export function hashState(state) {
     status: state.status,
     score: state.score,
     batches: state.batches,
+    bossRound: state.bossRound,
+    bossActive: state.bossActive ? 1 : 0,
+    bossTotal: state.bossTotal,
+    bossRemaining: state.bossRemaining,
+    bossTimer: round6(state.bossTimer),
+    bossTimeLimit: round6(state.bossTimeLimit),
     merges: state.merges,
     maxTier: state.maxTier,
     time: round6(state.time),
     overfillTimer: round6(state.overfillTimer),
     overTime: state.overTime === null || state.overTime === undefined ? null : round6(state.overTime),
+    overReason: state.overReason || null,
     rngState: state.rngState,
     tiltX: round3(state.tiltX),
     tiltY: round3(state.tiltY),
@@ -62,9 +71,11 @@ export function hashState(state) {
     spawnQueue: state.spawnQueue.map((s) => [
       s.tier,
       round3(s.x),
+      s.boss ? round3(s.y) : 0,
       round3(s.vx),
       round3(s.vy),
-      round3(s.spin)
+      round3(s.spin),
+      s.boss ? 1 : 0
     ]),
     bodies: state.bodies.map((b) => [
       b.id,
@@ -75,6 +86,7 @@ export function hashState(state) {
       round3(b.vy),
       round3(b.angle),
       round3(b.spin),
+      b.boss ? 1 : 0,
       b.countable ? 1 : 0,
       b.touched ? 1 : 0,
       round6(b.age)
@@ -217,7 +229,7 @@ export function validateFixtureSchema(fixture) {
     if ('status' in expected && expected.status !== 'over') {
       errors.push('expected.status must be "over" for a full-game fixture');
     }
-    for (const key of ['steps', 'score', 'batches', 'merges', 'maxTier']) {
+    for (const key of ['steps', 'score', 'batches', 'bossRound', 'merges', 'maxTier']) {
       if (key in expected && (!Number.isInteger(expected[key]) || expected[key] < 0)) {
         errors.push(`expected.${key} must be a non-negative integer`);
       }
@@ -293,6 +305,7 @@ export function makeFixture(seed, options) {
       steps: run.steps,
       score: summary.score,
       batches: summary.batches,
+      bossRound: summary.bossRound,
       merges: summary.merges,
       maxTier: summary.maxTier,
       time: summary.time,
@@ -319,6 +332,7 @@ export function verifyFixture(fixture, options) {
     steps: run.steps,
     score: summary.score,
     batches: summary.batches,
+    bossRound: summary.bossRound,
     merges: summary.merges,
     maxTier: summary.maxTier,
     time: summary.time,
@@ -353,9 +367,12 @@ export function checkStateSanity(state) {
     if (!Number.isInteger(b.id) || b.id < 1) problems.push(`body ${b.id} has invalid id`);
     else if (seenIds.has(b.id)) problems.push(`body ${b.id} has duplicate id`);
     else seenIds.add(b.id);
+    if (typeof b.boss !== 'boolean') problems.push(`body ${b.id} has invalid boss flag`);
     if (!Number.isInteger(b.tier) || b.tier < 0 || b.tier >= tiers.COUNT) {
       problems.push(`body ${b.id} has invalid tier`);
-    } else if (Number.isInteger(state.maxTier) && b.tier > state.maxTier) {
+    } else if (b.boss && b.tier !== CONFIG.BOSS_TIER) {
+      problems.push(`boss body ${b.id} has wrong tier ${b.tier}`);
+    } else if (!b.boss && Number.isInteger(state.maxTier) && b.tier > state.maxTier) {
       problems.push(`body ${b.id} tier ${b.tier} exceeds maxTier ${state.maxTier}`);
     }
     for (const key of ['x', 'y', 'vx', 'vy', 'angle', 'spin', 'r', 'mass', 'age']) {
@@ -375,6 +392,18 @@ export function checkStateSanity(state) {
     for (const spec of state.spawnQueue) {
       for (const key of ['x', 'vx', 'vy', 'spin']) {
         if (!Number.isFinite(spec[key])) problems.push(`spawn spec has non-finite ${key}`);
+      }
+      if (spec.boss) {
+        if (spec.tier !== CONFIG.BOSS_TIER) problems.push('boss spawn spec has wrong tier');
+        const ext = engine.tierExtents(CONFIG.BOSS_TIER, 0);
+        if (!Number.isFinite(spec.y)) problems.push('boss spawn spec has non-finite y');
+        else if (spec.y < WORLD.TOP_Y - ext.minY - 1e-6 || spec.y > WORLD.FLOOR_Y - ext.maxY + 1e-6) {
+          problems.push('boss spawn spec y out of bounds');
+        }
+        if (Number.isFinite(spec.x) && (spec.x < WORLD.LEFT - ext.minX - 1e-6 || spec.x > WORLD.RIGHT - ext.maxX + 1e-6)) {
+          problems.push('spawn spec x out of bounds');
+        }
+        continue;
       }
       if (!Number.isInteger(spec.tier) || spec.tier < 0 || spec.tier >= tiers.DROPPABLE_COUNT) {
         problems.push('spawn spec has invalid tier');
@@ -403,6 +432,19 @@ export function checkStateSanity(state) {
     }
   }
   if (!Number.isFinite(state.score) || !Number.isFinite(state.time)) problems.push('non-finite clock/score');
+  if (!Number.isInteger(state.bossRound) || state.bossRound < 0) problems.push('bossRound out of range');
+  if (typeof state.bossActive !== 'boolean') problems.push('bossActive is not a boolean');
+  if (!Number.isInteger(state.bossTotal) || state.bossTotal < 0) problems.push('bossTotal out of range');
+  if (!Number.isInteger(state.bossRemaining) || state.bossRemaining < 0 || state.bossRemaining > state.bossTotal) {
+    problems.push('bossRemaining out of range');
+  }
+  if (!Number.isFinite(state.bossTimer) || state.bossTimer < 0 || state.bossTimer > CONFIG.BOSS_TIME_LIMIT + 1e-6) {
+    problems.push('boss timer out of range');
+  }
+  if (!Number.isFinite(state.bossTimeLimit) || state.bossTimeLimit < 0) problems.push('bossTimeLimit out of range');
+  if (state.overReason !== null && state.overReason !== 'overfill' && state.overReason !== 'boss') {
+    problems.push('overReason invalid');
+  }
   if (!Number.isFinite(state.nextBatchTimer)) problems.push('non-finite next batch timer');
   if (!Number.isFinite(state.spawnTimer)) problems.push('non-finite spawn timer');
   if (state.overTime !== null && state.overTime !== undefined && (!Number.isFinite(state.overTime) || state.overTime < 0)) {

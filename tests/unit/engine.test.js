@@ -244,7 +244,7 @@ test('batch spawn updates maxTier and an incoming merge preserves elapsed age', 
 test('forceNextBatch schedules immediately only while playing', () => {
   const state = playing('force-batch');
   const info = engine.forceNextBatch(state);
-  assert.deepEqual(info, { index: 1, count: engine.batchSizeFor(1), interval: engine.batchIntervalFor(1) });
+  assert.deepEqual(info, { index: 1, count: engine.batchSizeFor(1), interval: engine.batchIntervalFor(1), boss: false, bossRound: 0 });
   assert.equal(state.batches, 1);
   assert.equal(state.nextBatchTimer, engine.batchIntervalFor(1));
   assert.equal(state.spawnQueue.length, info.count);
@@ -1187,6 +1187,193 @@ test('throwing a batch onto a crate already packed near the ceiling stays sane a
   assertSane(state);
 });
 
+test('early dump skips the countdown only when playing, no boss wave, and no spawns pending', () => {
+  const ready = engine.createGame({ seed: 'dump-ready' });
+  assert.deepEqual(engine.requestEarlyDump(ready), { type: 'reject', reason: 'not-playing' });
+
+  const state = autoPlaying('dump');
+  assert.deepEqual(engine.requestEarlyDump(state), { type: 'reject', reason: 'spawning' }, 'batch 1 is still dropping');
+  engine.run(state, 1.0);
+  assert.equal(state.spawnQueue.length, 0);
+  assert.equal(state.batches, 1);
+  const before = state.nextBatchTimer;
+  assert.ok(before > 1);
+  assert.deepEqual(engine.requestEarlyDump(state), { type: 'dump' });
+  assert.equal(state.nextBatchTimer, 0);
+  const events = engine.step(state, FIXED_DT);
+  const batch = events.find((e) => e.type === 'batch');
+  assert.ok(batch);
+  assert.equal(batch.index, 2);
+  assert.equal(batch.boss, false);
+  assert.equal(state.batches, 2);
+  assert.ok(state.spawnQueue.length > 0);
+
+  engine.run(state, 1.0);
+  engine.pause(state);
+  assert.deepEqual(engine.requestEarlyDump(state), { type: 'reject', reason: 'not-playing' });
+  engine.resume(state);
+  // Dumping through batch 5 starts the boss wave; further dumps are rejected while it is active.
+  engine.run(state, 0.5);
+  for (let expected = 3; expected <= 5; expected++) {
+    engine.run(state, 1.0);
+    assert.deepEqual(engine.requestEarlyDump(state), { type: 'dump' });
+    engine.step(state, FIXED_DT);
+    assert.equal(state.batches, expected);
+  }
+  assert.equal(state.bossActive, true);
+  assert.equal(engine.forceNextBatch(state), null);
+  engine.run(state, 1.0);
+  assert.deepEqual(engine.requestEarlyDump(state), { type: 'reject', reason: 'boss' });
+});
+
+test('every fifth batch is a boss wave with far-apart fuse fruit inside the safe area', () => {
+  const state = autoPlaying('boss-schedule');
+  engine.run(state, 1.0);
+  for (let batch = 2; batch <= 4; batch++) {
+    assert.deepEqual(engine.requestEarlyDump(state), { type: 'dump' });
+    const evs = engine.step(state, FIXED_DT);
+    assert.equal(state.batches, batch);
+    const be = evs.find((e) => e.type === 'batch');
+    assert.equal(be.boss, false);
+    engine.run(state, 0.9);
+  }
+  assert.deepEqual(engine.requestEarlyDump(state), { type: 'dump' });
+  const events = engine.step(state, FIXED_DT);
+  const batch = events.find((e) => e.type === 'batch');
+  assert.equal(batch.index, 5);
+  assert.equal(batch.boss, true);
+  assert.equal(batch.bossRound, 1);
+  assert.equal(batch.count, 2);
+  assert.equal(state.bossRound, 1);
+  assert.equal(state.bossActive, true);
+  assert.equal(state.bossTotal, 2);
+  assert.equal(state.bossRemaining, 2);
+  assert.ok(Math.abs(state.bossTimer - (CONFIG.BOSS_TIME_LIMIT - FIXED_DT)) < 1e-9);
+  const firstSpawn = events.find((e) => e.type === 'spawn' && e.boss);
+  assert.ok(firstSpawn, 'the first fuse fruit spawns on the same step the wave is scheduled');
+  assert.equal(state.spawnQueue.length, 1);
+  const remaining = state.spawnQueue[0];
+  assert.equal(remaining.boss, true);
+  const r = tiers.LIST[CONFIG.BOSS_TIER].r;
+  for (const spec of [firstSpawn, remaining]) {
+    assert.equal(spec.tier, CONFIG.BOSS_TIER);
+    assert.ok(spec.x >= WORLD.LEFT + r && spec.x <= WORLD.RIGHT - r);
+    assert.ok(spec.y - r >= RIM && spec.y + r <= FLOOR);
+  }
+  assert.ok(Math.hypot(firstSpawn.x - remaining.x, firstSpawn.y - remaining.y) > r * 4, 'first two fuse fruit spawn far apart');
+
+  // Countdown pauses while the boss wave is active; spawned boss fruit are inside the safe area.
+  const timerBefore = state.nextBatchTimer;
+  const spawned = [firstSpawn];
+  let guard = 0;
+  while (state.spawnQueue.length > 0 && guard++ < 500) {
+    for (const ev of engine.step(state, FIXED_DT)) if (ev.type === 'spawn') spawned.push(ev);
+  }
+  assert.equal(spawned.length, 2);
+  assert.ok(spawned.every((sp) => sp.boss === true));
+  const countdownAfterSpawn = state.nextBatchTimer;
+  for (let i = 0; i < 30; i++) engine.step(state, FIXED_DT);
+  assert.equal(state.nextBatchTimer, countdownAfterSpawn, 'next batch countdown pauses during the boss wave');
+  assert.ok(countdownAfterSpawn <= timerBefore);
+  const bosses = state.bodies.filter((b) => b.boss);
+  assert.equal(bosses.length, 2);
+  for (const boss of bosses) {
+    assert.equal(boss.tier, CONFIG.BOSS_TIER);
+    const ext = engine.bodyExtents(boss);
+    assert.ok(boss.y + ext.minY >= WORLD.TOP_Y - 0.05);
+    assert.ok(boss.x + ext.minX >= WORLD.LEFT - 0.05 && boss.x + ext.maxX <= WORLD.RIGHT + 0.05);
+  }
+  // Boss waves scale 2, 4, 6, ... up to the cap.
+  assert.equal(engine.bossCountFor(1), 2);
+  assert.equal(engine.bossCountFor(2), 4);
+  assert.equal(engine.bossCountFor(3), 6);
+  assert.equal(engine.bossCountFor(999), CONFIG.BOSS_MAX_COUNT);
+  assertSane(state);
+});
+
+test('two touching fuse fruit annihilate instead of merging; clearing the wave awards the bonus and resumes batches', () => {
+  const state = playing('boss-annihilate');
+  state.batches = 5;
+  state.bossRound = 1;
+  state.bossActive = true;
+  state.bossTotal = 2;
+  state.bossRemaining = 2;
+  state.bossTimeLimit = CONFIG.BOSS_TIME_LIMIT;
+  state.bossTimer = 15;
+  state.batchInterval = 8;
+  state.nextBatchTimer = 3;
+  const r = tiers.LIST[CONFIG.BOSS_TIER].r;
+  const a = place(state, CONFIG.BOSS_TIER, 180, FLOOR - r, { boss: true });
+  const b = place(state, CONFIG.BOSS_TIER, 180 + 2 * r, FLOOR - r, { boss: true });
+  assert.equal(state.maxTier, 0, 'boss fruit do not count as ladder progress');
+  const events = engine.step(state, FIXED_DT);
+  assert.deepEqual(events.map((e) => e.type), ['annihilate', 'boss-clear']);
+  assert.equal(state.bodies.length, 0);
+  assert.equal(state.merges, 0, 'annihilation is not a merge');
+  assert.equal(state.bossActive, false);
+  assert.equal(state.bossRemaining, 0);
+  assert.equal(state.bossTimer, 0);
+  assert.equal(state.nextBatchTimer, state.batchInterval, 'next batch countdown restarts after the wave');
+  assert.equal(state.score, CONFIG.BOSS_PAIR_POINTS + CONFIG.BOSS_CLEAR_BONUS);
+  assert.deepEqual(events[0].bodyIds, [a.id, b.id]);
+  assert.equal(events[0].gained, CONFIG.BOSS_PAIR_POINTS);
+  assert.equal(events[1].bonus, CONFIG.BOSS_CLEAR_BONUS);
+  assertSane(state);
+
+  // A boss fruit never merges with a ladder fruit of the same tier index.
+  const mixed = playing('boss-no-merge');
+  mixed.batches = 5;
+  mixed.bossRound = 1;
+  mixed.bossActive = true;
+  mixed.bossTotal = 4;
+  mixed.bossRemaining = 4;
+  mixed.bossTimer = 15;
+  place(mixed, CONFIG.BOSS_TIER, 180, FLOOR - r);
+  place(mixed, CONFIG.BOSS_TIER, 180 + 2 * r, FLOOR - r, { boss: true });
+  const mixEvents = engine.step(mixed, FIXED_DT);
+  assert.equal(mixEvents.some((e) => e.type === 'merge' || e.type === 'annihilate'), false);
+  assert.equal(mixed.bodies.length, 2);
+  assert.equal(mixed.score, 0);
+  assert.equal(mixed.bossRemaining, 4);
+
+  // Three touching fuse fruit consume only one pair per step; the third remains.
+  const three = playing('boss-three');
+  three.batches = 5;
+  three.bossRound = 1;
+  three.bossActive = true;
+  three.bossTotal = 4;
+  three.bossRemaining = 4;
+  three.bossTimer = 15;
+  for (const x of [150, 150 + 2 * r, 150 + 4 * r]) place(three, CONFIG.BOSS_TIER, x, FLOOR - r, { boss: true });
+  const threeEvents = engine.step(three, FIXED_DT);
+  assert.deepEqual(threeEvents.map((e) => e.type), ['annihilate']);
+  assert.equal(three.bodies.length, 1);
+  assert.equal(three.bodies[0].boss, true);
+  assert.equal(three.bossRemaining, 2);
+  assert.equal(three.bossActive, true);
+  assertSane(three);
+});
+
+test('a boss wave that is not cleared before the timer expires ends the run with a boss failure', () => {
+  const state = autoPlaying('boss-fail');
+  state.batches = 4;
+  state.nextBatchTimer = 0.01;
+  const batchEvents = engine.run(state, 0.05);
+  assert.ok(batchEvents.some((e) => e.type === 'batch' && e.boss === true));
+  assert.equal(state.bossActive, true);
+  const events = engine.run(state, CONFIG.BOSS_TIME_LIMIT + 0.5);
+  assert.equal(state.status, 'over');
+  assert.equal(state.overReason, 'boss');
+  assert.equal(state.bossTimer, 0);
+  assert.ok(events.some((e) => e.type === 'gameover' && e.reason === 'boss'));
+  assert.ok(state.bossRemaining > 0);
+  const frozen = JSON.stringify(state);
+  assert.deepEqual(engine.run(state, 2), []);
+  assert.equal(JSON.stringify(state), frozen);
+  assert.equal(engine.requestEarlyDump(state).type, 'reject');
+  assertSane(state);
+});
+
 test('dense settled piles keep pair overlaps small and spin stops (solver regression)', () => {
   function maxPairOverlap(state) {
     let worst = 0;
@@ -1254,11 +1441,17 @@ test('long deterministic batch sessions terminate with a full crate and stay num
       steps++;
       if (steps % 300 === 0) assertSane(state);
     }
-    assert.equal(state.status, 'over', `seed ${seed} should fill the crate; time ${state.time}`);
-    assert.ok(state.batches > 5, `seed ${seed} saw ${state.batches} batches`);
+    assert.equal(state.status, 'over', `seed ${seed} should end; time ${state.time}`);
+    assert.ok(state.batches >= 5, `seed ${seed} saw ${state.batches} batches`);
+    assert.ok(state.overReason === 'boss' || state.overReason === 'overfill');
     assert.ok(state.time < 300);
     assertSane(state);
-    assert.equal(state.overfillTimer, CONFIG.OVERFILL_GRACE);
+    if (state.overReason === 'overfill') assert.equal(state.overfillTimer, CONFIG.OVERFILL_GRACE);
+    else {
+      assert.equal(state.bossTimer, 0);
+      assert.ok(state.bossRound >= 1);
+      assert.ok(state.bossRemaining > 0);
+    }
   }
 });
 

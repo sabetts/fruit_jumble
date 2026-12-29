@@ -31,13 +31,13 @@ The game has no runtime dependencies and no build tools beyond `tools/build.mjs`
 
 `npm test` deliberately does not rebuild. If you edited source and the artifact is stale, the first test fails with “index.html is stale”; run `npm run build` and include the regenerated artifact in the same commit.
 
-## Unit tests (`tests/unit/`, 79 tests)
+## Unit tests (`tests/unit/`, 84 tests)
 
 - **`tiers-rng.test.js`** (5) — 13-tier ladder ordering/radii/palette/weights/points, collision `SHAPES` structure (circle counts and centered single-circle fast-path radius), pinned mulberry32 output for `shake-it`, seed hashing, weighted pick distributions, range/determinism checks.
-- **`engine.test.js`** (51) — ready/playing/paused/over lifecycle including paused `run()` leaving the accumulator and state byte-identical; deterministic first batch scheduling, batch spec bounds, spawn cadence alternating 10/11 fixed steps (average `SPAWN_STAGGER` 0.085 s), spawn `maxTier` update, incoming merge age preservation and countable+incoming merge, batch spawn order and timer-driven next batch with `batch`/`spawn` events; `forceNextBatch`; tilt clamping/non-finite handling and continuous `gravityDir` mapping (right/left/up/steep/diagonal unit vectors, no up-flip discontinuity); gravity push right/left/up to ceiling and back down; settling on floor with spin/angle rest; floor bounce with shrinking second bounce; fruit-vs-fruit bounce off a different tier, matching fruit merging instead of bouncing, top-tier Dragon bounce, `BOUNCE_THRESHOLD` boundary; side wall/ceiling containment under full tilt; Pear/Lemon/Strawberry/Banana silhouette collision edges, compound extents and floor settling; wrapped circular merge angle; rotated extents/containment/overfill top/angle wrap; merge scoring/events for every tier; no top-tier merge; different/far fruit; cascades; three/four-of-a-kind; edge merge clamp; overfill timer/grace exact 2.5 s; incoming exemption (spawned fruit stays exempt above rim, touching a countable fruit ends it, two incoming fruit bumping/merging overhead stay exempt, countable merges stay countable, 1 s fallback); tilted-up gravity pinning fruit at the ceiling until fallback; timer reset/save/reset-on-merge cases; pause freezing timer; `addFruit` validation and crate clamping; `advance` 60/120 Hz vs `run` and frame caps; spawn onto packed crate; dense settled-pile overlap (<2 units) plus spin/angle rest regression; long deterministic batch sessions ending in `over`; deterministic tilt scripts.
-- **`fx.test.js`** (3) — merge scale pop envelope/expiry, large-tier amplitude taper, reduced-motion suppression and dynamic toggle clearing in-flight pops.
+- **`engine.test.js`** (55) — ready/playing/paused/over lifecycle including paused `run()` leaving the accumulator and state byte-identical; early-dump gating/rejection and batch scheduling; boss-wave scheduling every 5th batch with far-apart fuse fruit inside the safe area, scaling 2/4/6… to the 12 cap, paused normal-batch countdown, boss+fuse annihilate (never ladder-merge, one pair per fruit per step, pair points + clear bonus, countdown restart), and boss timeout `overReason='boss'` game over; deterministic first batch scheduling, batch spec bounds, spawn cadence alternating 10/11 fixed steps (average `SPAWN_STAGGER` 0.085 s), spawn `maxTier` update, incoming merge age preservation and countable+incoming merge, batch spawn order and timer-driven next batch with `batch`/`spawn` events; `forceNextBatch`; tilt clamping/non-finite handling and continuous `gravityDir` mapping (right/left/up/steep/diagonal unit vectors, no up-flip discontinuity); gravity push right/left/up to ceiling and back down; settling on floor with spin/angle rest; floor bounce with shrinking second bounce; fruit-vs-fruit bounce off a different tier, matching fruit merging instead of bouncing, top-tier Dragon bounce, `BOUNCE_THRESHOLD` boundary; side wall/ceiling containment under full tilt; Pear/Lemon/Strawberry/Banana silhouette collision edges, compound extents and floor settling; wrapped circular merge angle; rotated extents/containment/overfill top/angle wrap; merge scoring/events for every tier; no top-tier merge; different/far fruit; cascades; three/four-of-a-kind; edge merge clamp; overfill timer/grace exact 2.5 s; incoming exemption (spawned fruit stays exempt above rim, touching a countable fruit ends it, two incoming fruit bumping/merging overhead stay exempt, countable merges stay countable, 1 s fallback); tilted-up gravity pinning fruit at the ceiling until fallback; timer reset/save/reset-on-merge cases; pause freezing timer; `addFruit` validation and crate clamping; `advance` 60/120 Hz vs `run` and frame caps; spawn onto packed crate; dense settled-pile overlap (<2 units) plus spin/angle rest regression; long deterministic batch sessions ending in `over`; deterministic tilt scripts.
+- **`fx.test.js`** (4) — merge scale pop envelope/expiry, large-tier amplitude taper, reduced-motion suppression and dynamic toggle clearing in-flight pops, boss spawn/annihilate/clear effects under normal and reduced motion.
 - **`build.test.js`** (7) — committed `index.html` exactly matches `buildHtml()`; deterministic output; explicit module order and manifest exactness; one inline script, no external subresources/network APIs, payload under 200 KB; negative validator tests for relative/external URL variants including quoted `>` attributes, CSS `@import`/`url()`/`image-set()`, forbidden JS APIs, stray modules, duplicate manifest entries, `validateOutputHtml` unresolved markers/external URLs; debug hook (`window.__shakeIt`) gated behind `?debug=1`.
-- **`replay.test.js`** (7) — committed smoke fixture replays to the exact state hash; re-recording the same seed reproduces identical tilt actions/hash; tampering with expected score or one tilt action is detected; fixture builder is deterministic and refuses invalid/non-terminating runs; strict schema tests reject `{}`, missing/extra expected keys, non-over status, wrong metadata (`bot` must be `tumble-v1`), unsorted/negative/beyond-max steps, non-finite/out-of-range tilt actions; trailing unreachable actions fail verification; runtime sanity catches transient corruption (non-finite body, ceiling escape, out-of-range tilt, spin cap, exceeding `maxTier`, duplicate body ids, invalid `overTime`, out-of-bounds spawn specs).
+- **`replay.test.js`** (7) — committed smoke fixture (`tumble-v2`, expected `bossRound`) replays to the exact state hash; re-recording the same seed reproduces identical tilt actions/hash; tampering with expected score or one tilt action is detected; fixture builder is deterministic and refuses invalid/non-terminating runs; strict schema tests reject `{}`, missing/extra expected keys, non-over status, wrong metadata (`bot` must be `tumble-v2`), unsorted/negative/beyond-max steps, non-finite/out-of-range tilt actions; trailing unreachable actions fail verification; runtime sanity catches transient corruption (non-finite body, ceiling escape, out-of-range tilt, spin cap, exceeding `maxTier`, duplicate body ids, invalid `overTime`, out-of-bounds spawn specs, invalid boss flags/tiers/spawn bounds, invalid boss counters/`overReason`).
 - **`tools.test.js`** (6) — static server serves only `/`, `/index.html`, `/health` (404 for source/traversal, 405 for POST, HEAD headers/no body, generic 500 without path leak when `index.html` is unavailable); server CLI validation; simulator CLI `--help`, runs a real game, rejects bad/missing options and produces byte-identical `--json` output; replay CLI `--help` (no `--bot-seed`), verifies the committed fixture, rejects hollow/malformed fixtures, refuses to write non-terminating/invalid-time fixtures.
 
 Unit tests import the browser-safe source files directly (`tiers.js`, `rng.js`, `engine.js`, `fx.js`) as side-effect ESM imports; Node tools load the engine through `tools/lib/load-engine.mjs`. The engine sources are IIFEs attached to `globalThis.ShakeIt`, so there is no duplicate logic between Node and browser.
@@ -49,7 +49,9 @@ Read `AGENTS.md` for the full list; the tests enforce these in particular:
 - No wall-clock, DOM, canvas, `Math.random` or hidden RNG in `src/js/engine.js`.
 - `FIXED_DT` only changes if fixtures, timings and docs are regenerated deliberately.
 - `tiltX`/`tiltY` are clamped to `[-1, 1]`, hashed gameplay state; `gravityDir(0, 0)` is straight down and the mapping is continuous.
-- Batch spawning updates `maxTier`; spawn cadence carries timer remainder (avg 0.085 s); merge newborns keep `age = max(parent ages)`; `run()` only resets the accumulator when playing.
+- Batch spawning updates `maxTier` for normal fruit only; spawn cadence carries timer remainder (avg 0.085 s); merge newborns keep `age = max(parent ages)`; `run()` only resets the accumulator when playing.
+- Every fifth batch is a boss wave (2/4/6… fuse fruit capped at 12) spawned deterministically around a safe ellipse with no RNG draws; normal batch countdown pauses while boss active. Fuse fruit never ladder-merge; boss+boss contact annihilates both (+25/pair, +50 clear bonus, countdown restarts on clear); boss timer expiry sets `status='over'`, `overReason='boss'` and emits `gameover` with `reason:'boss'`. Boss state, `overReason`, body `boss` flags and boss spawn specs are hashed/sanity-checked.
+- Early dump sets `nextBatchTimer=0` only when playing, not in a boss wave, and `spawnQueue` is empty; otherwise rejects without changing the timer.
 - Batches are drawn from the seeded RNG when scheduled; spawn specs and timers are hashed; a batch releases at most one fruit per `step` while `spawnTimer <= 0`.
 - A merge-created fruit is countable when either parent was countable; merging two incoming fruit overhead stays incoming. Incoming fruit only become countable via rim entry, touching a countable fruit, or the 1 s fallback.
 - A fruit can participate in at most one merge per fixed step; cascades happen on subsequent steps.
@@ -60,13 +62,13 @@ Read `AGENTS.md` for the full list; the tests enforce these in particular:
 - Replay hashes include tilt, batch timers, RNG, pending spawn specs, `nextId`, `spawnTimer`, `accumulator`, and body `countable`/`touched`/`age`/pose/velocity/angle/spin.
 - The 0.1 s danger presentation debounce lives only in `main.js`/`render.js`; the engine timer and `RULES.md` begin at the first overfull step.
 
-## Browser tests (`tests/e2e/`, 25 tests)
+## Browser tests (`tests/e2e/`, 29 tests)
 
 Run with `npm run test:e2e`. `playwright.config.js` uses one Chromium project and an emulated 390×844 touch phone as the default. Specs load the built file directly through `file://` — there is no web server.
 
 **Network guard:** `openGame`/`openDebug` in `tests/e2e/helpers.js` install a per-page route guard. Only the exact game document (with any `?query`/`#hash`) plus `data:`/`blob:` URLs are allowed; everything else (external URLs, relative file subresources) is aborted and appended to `blockedRequests(page)`. A top-level `test.afterEach` in both spec files asserts that list is empty after every test that used those helpers. Static build validation is a second, independent layer that rejects such references in source.
 
-### `gameplay.spec.js` (17 tests)
+### `gameplay.spec.js` (20 tests)
 
 1. **file:// self-containment + start dialog** — zero network requests, no console/page errors, no external elements, no debug DOM/hook, ladder canvas pixels, no overflow, start modal HUD/canvas are `inert`, start card owns Play + its corner Sound toggle and Tab cycles Play → Sound → Play, blocked requests empty.
 2. **Debug inspector gating and buttons** — exists only with `?debug=1`; hook world (`W,H,TOP_Y,RIM_Y`), status, `setTilt` clamping, frozen tiers; backtick toggles panel; Run 1s/Batch/Game over buttons drive the real state.
@@ -82,15 +84,18 @@ Run with `npm run test:e2e`. `playwright.config.js` uses one Chromium project an
 12. **Sound from start and game-over cards** — corner Sound toggles share `aria-pressed`/icon state with menu control, update label and announce via `#live`.
 13. **Drag tilt rolls fruit into a merge** — places two cherries far apart on the floor, real mouse drag tilts right, both roll to the wall and merge (placed ids gone, merges increased).
 14. **Device orientation sensor** — grants simulated `DeviceOrientationEvent.requestPermission`, first event calibrates neutral hold, gamma tip right tilts right, beta tip away lifts gravity up, returning to neutral levels out; `R` recenters (live announcement, zero tilt, keeps the phone hint, next event becomes the new baseline); sensor expires to neutral after ~900 ms without events.
-15. **Denied motion permission fallback** — `requestPermission` resolves `denied`; Play still starts immediately, `#hint-touch` shows “Drag to tilt the crate”, and pointer drag tilting works with no errors.
-16. **Same-step merge + game over** — sets the rot timer one fixed step short, adds a countable matching pair above the rim so the step emits both `merge` and `gameover`; asserts `#live` stays the complete “Game over. …” summary (not overwritten by the merge announcement), the over card shows, and the summary matches `aria-describedby`.
-15. **Reduced motion FX** — context with `reducedMotion: 'reduce'`; a controlled merge keeps rings/text popups but `snapshot().fx` reports `reducedMotion: true`, `particles: 0`, `pops: 0`, `shaking: false` while score/HUD update.
+15. **Same-step merge + game over** — sets the rot timer one fixed step short, adds a countable matching pair above the rim so the step emits both `merge` and `gameover`; asserts `#live` stays the complete “Game over. …” summary (not overwritten by the merge announcement), the over card shows, and the summary matches `aria-describedby`.
+16. **Early dump card + Space** — frozen game: Next-batch button is `aria-disabled`/not actionable while batch 1 is still spawning and a forced click does not skip it; after the spawn queue drains the card shows the `»` chevron/`is-actionable`; clicking it dumps batch 2 on the next step with the batch announcement and `#2` badge; after the queue drains again, `Space` on the canvas dumps batch 3.
+17. **Boss wave banner + clear** — jumping to batch 5 starts a 2-fruit boss wave (`bossActive`, `bossRound=1`) and disables early dump; spawned fuse fruit show the boss pill (remaining/time), amber HUD `Boss wave`/`!2` badge, and a stacked danger pill does not overlap the boss pill when both are live; normal batch countdown is paused; a controlled touching fuse-fruit pair annihilates (+25 per pair +50 bonus = 75), clears the wave, hides the banner, announces on `#live`, returns the HUD to `Next batch`/`#5` and restarts the countdown.
+18. **Boss wave timeout** — a boss wave left unrun for `bossTimeLimit + 0.2` ends the run with `overReason='boss'`, boss timer pinned to 0, boss pill hidden, results eyebrow “Boss wave failed!”, live announcement prefixed “Boss wave failed. Game over.” and batch count preserved.
+19. **Denied motion permission fallback** — `requestPermission` resolves `denied`; Play still starts immediately, `#hint-touch` shows “Drag to tilt the crate”, and pointer drag tilting works with no errors.
+20. **Reduced motion FX** — context with `reducedMotion: 'reduce'`; a controlled merge keeps rings/text popups but `snapshot().fx` reports `reducedMotion: true`, `particles: 0`, `pops: 0`, `shaking: false` while score/HUD update.
 
-### `visual.spec.js` (8 tests)
+### `visual.spec.js` (9 tests)
 
 - **Fruit silhouette audit** — renders every tier offscreen and checks art extents against collision extents (0.96–1.10×, decorative tops ≤1.30R) plus rasterized body-vs-circle-union coverage (art outside collision ≤10%, collision outside body art ≤7%); 7 compound tiers audited.
 - **Rot line visibility** — samples canvas pixels along the rim row: zero red line pixels during normal play, >20 during danger, zero again after `setOverfill(0)` while frozen.
-- **390×844 phone** — start screen fit/inert/touch targets/header spacing/no brand row/sound locations/start eyebrow-to-sound gap/bottom margin (`phone-start.png`); played demo board with real merges (score >10, merges >3), menu card (rot legend, touch targets incl. Recenter tilt) and game-over card (new best, batches, time) screenshots (`phone-play.png`, `phone-menu.png`, `phone-over.png`); frozen real danger warning screenshot (`phone-danger.png`) then real game over.
+- **390×844 phone** — start screen fit/inert/touch targets (incl. Next-batch card ≥44 px)/header spacing/no brand row/sound locations/start eyebrow-to-sound gap/bottom margin (`phone-start.png`); played demo board with real merges (score >10, merges >3), menu card (rot legend, touch targets incl. Recenter tilt) and game-over card (new best, batches, time) screenshots (`phone-play.png`, `phone-menu.png`, `phone-over.png`); boss wave banner + fuse fruit screenshot (`phone-boss.png`); frozen real danger warning screenshot (`phone-danger.png`) then real game over.
 - **320×568 small phone** — start/menu fit without scrolling/clipping, start eyebrow gap, HUD countdown/`#N` badge/micro-labels fit and a 6-digit score fits, touch targets incl. Recenter tilt, bottom margin, hint clearance over the floor beam (`small-start.png`, `small-menu.png`, `small-play.png`); compact danger pill within stage and unclipped, debug panel moved to top leaving Play clear and Hide clickable.
 - **1280×800 desktop** — centered framed app ≤430 px wide, no overflow, keyboard-mode notes visible and touch notes hidden (`desktop-start.png`, `desktop-play.png`).
 
@@ -98,7 +103,7 @@ Screenshots go to `test-results/screenshots/` (gitignored) and are taken with `a
 
 Visual review checklist when changing UI:
 
-- Read `phone-start.png`, `phone-play.png`, `phone-menu.png`, `phone-over.png`, `phone-danger.png`, `small-start.png`, `small-menu.png`, `small-play.png`, `desktop-start.png`, `desktop-play.png`.
+- Read `phone-start.png`, `phone-play.png`, `phone-menu.png`, `phone-over.png`, `phone-boss.png`, `phone-danger.png`, `small-start.png`, `small-menu.png`, `small-play.png`, `desktop-start.png`, `desktop-play.png`.
 - Check the HUD (Score/Best/Next batch countdown + batch badge/Menu) fits on one row at 320 px, the start-card eyebrow clears the corner Sound toggle, no truncated labels, fruit art is distinguishable, the closed crate lid reads as a lid, primary button/logo/card-note contrast is strong, there is no permanent rot line during normal play, the menu legend explains the rot line, the danger pill/line appear only during the warning, cards fit without clipping, and no debug panel appears in normal mode.
 - Debug mode adds a bottom inspector that can cover the lower crate on taller phones. Press `` ` `` or click **Hide** before taking review screenshots. On 320×568/short screens it moves to the top of the stage automatically.
 
@@ -114,17 +119,19 @@ Open `index.html?debug=1` (optionally `&seed=YOUR_SEED`). Debug mode creates on 
 
 | Call | Returns / effect |
 |---|---|
-| `snapshot()` | Plain serialisable view: `status`, `time`, `score`, `best`, `batches`, `merges`, `maxTier`, `tiltX`, `tiltY`, `gravityX`, `gravityY`, `nextBatchTimer`, `batchInterval`, `pendingSpawns`, `overfillTimer`, `overfillRemaining`, `rngState`, `nextId`, `seed`, `accumulator`, `frozen`, `fx` (`{reducedMotion, particles, rings, texts, pops, shaking, chain}`), `overfullCount`, `bodies[]` (id, tier, rounded x/y/vx/vy, r, angle, spin, countable) |
+| `snapshot()` | Plain serialisable view: `status`, `time`, `score`, `best`, `batches`, `bossRound`, `bossActive`, `bossTotal`, `bossRemaining`, `bossTimer`, `bossTimeLimit`, `overReason`, `merges`, `maxTier`, `tiltX`, `tiltY`, `gravityX`, `gravityY`, `nextBatchTimer`, `batchInterval`, `pendingSpawns`, `overfillTimer`, `overfillRemaining`, `rngState`, `nextId`, `seed`, `accumulator`, `frozen`, `fx` (`{reducedMotion, particles, rings, texts, pops, shaking, chain}`), `overfullCount`, `bodies[]` (id, tier, rounded x/y/vx/vy, r, angle, spin, boss, countable) |
 | `newGame(seed?)` | Replaces state with a fresh `ready` game (shows start card); default seed `debug-<n>` |
 | `start()` | `beginPlay()` on a ready game (starts batch 1) |
 | `pause()` / `resume()` | Same transitions as the UI, including overlays/focus/audio |
 | `setTilt(x, y)` | Sets/clamps engine tilt directly and pins it until a user input or a new game; returns `{x, y}` |
 | `step(seconds)` | Runs exact fixed steps via `engine.run`, processes events/UI, clears transient FX when ≥0.1 s, returns `snapshot()` |
-| `nextBatch()` | Calls `engine.forceNextBatch(state)` (playing only) and updates HUD; returns `{index, count, interval}` or `null` |
-| `clearSpawns()` | Debug/test helper: drops queued spawns, resets `spawnTimer = 0` and resets the next-batch timer to `BATCH_BASE_INTERVAL`; returns `snapshot()` |
-| `addFruit(tier, x, y, opts?)` | Low-level body placement clamped inside the crate; updates maxTier; returns `{id,tier,x,y}` |
+| `nextBatch()` | Calls `engine.forceNextBatch(state)` (playing only, no active boss wave) and updates HUD/boss pill; returns `{index, count, interval, boss, bossRound}` or `null` |
+| `clearSpawns()` | Debug/test helper: drops queued spawns, resets `spawnTimer = 0` and resets the next-batch timer to `BATCH_BASE_INTERVAL`; leaves existing bodies and any active boss wave; returns `snapshot()` |
+| `clearBodies()` | Debug/test helper: clears all bodies and queued spawns, resets `spawnTimer = 0` and next-batch timer to `BATCH_BASE_INTERVAL` (used to isolate board setups); returns `snapshot()` |
+| `addFruit(tier, x, y, opts?)` | Low-level body placement clamped inside the crate; updates maxTier for non-boss bodies; returns `{id,tier,x,y,boss}` |
+| `addBossFruit(x, y, opts?)` | Places a fuse/boss body (`BOSS_TIER`, `boss:true`, countable by default) clamped inside the crate; returns `{id,tier,x,y,boss}` |
 | `setOverfill(seconds)` | Writes the timer directly (clamped 0–2.5) and refreshes the danger DOM; warning only shows at ≥0.1 s |
-| `dangerDemo()` | Playing only. Deterministic demo reset: clears bodies/score/merges/rot timer, drops queued spawns, sets `spawnTimer=0` and `nextBatchTimer=BATCH_BASE_INTERVAL`, raises `maxTier` to at least 12, spawns a 3-Dragon tower and runs 0.25 s (batch count, time and tilt are left as they were); used by danger/game-over tests and screenshots |
+| `dangerDemo()` | Playing only. Deterministic demo reset: clears bodies/score/merges/rot timer/boss state/`overReason`, drops queued spawns, sets `spawnTimer=0` and `nextBatchTimer=BATCH_BASE_INTERVAL`, raises `maxTier` to at least 12, spawns a 3-Dragon tower and runs 0.25 s (batch count, time and tilt are left as they were); used by danger/game-over tests and screenshots |
 | `forceGameOver()` | Ends an active/paused game through the real `endGame()` UI path (dialog/results tests); does not test the timer itself |
 | `freeze(value)` | Debug-only hold: pauses/resumes tilt smoothing, physics and FX advance in the realtime rAF loop (rendering/UI keep running; even over-state FX freeze) for deterministic inspection/screenshots; reset on new game; `step`/`setTilt` still work explicitly |
 | `world`, `config`, `tiers`, `version` | Frozen `WORLD`, frozen `CONFIG`, frozen array of frozen tier copies (each `{id,name,r,weight,color,dark,light}`), and engine version |
@@ -139,7 +146,7 @@ Notes:
 
 ## Simulator (`tools/simulate.mjs`)
 
-The simulator loads the exact engine in Node and plays full games with a deterministic tilt bot (`tools/lib/bot.mjs`, version `tumble-v1`). Game `i` uses seed `<seed>-<i>`. Every 24 fixed steps (0.25 s) the bot evaluates 25 candidate tilt inputs from `engine.gravityDir` (neutral + 24 ring directions): near danger it picks the most downward direction biased toward the crate centre; otherwise it scores each candidate by how well its gravity aligns with the axis of every same-tier pair, weighted by closeness, tier and how quickly the leading fruit pins against a wall/floor, and penalises upward gravity.
+The simulator loads the exact engine in Node and plays full games with a deterministic tilt bot (`tools/lib/bot.mjs`, version `tumble-v2`). Game `i` uses seed `<seed>-<i>`. Every 24 fixed steps (0.25 s) the bot evaluates candidate tilt inputs from `engine.gravityDir`: near danger it picks the most downward direction biased toward the crate centre; during a boss wave (and safe) it sweeps a deterministic 0.6 s jostle cycle of right/left/down tilts to roll fuse fruit together; otherwise it scores candidates by how well their gravity aligns with the axis of every same-tier pair, weighted by closeness, tier and how quickly the leading fruit pins against a wall/floor, and penalises upward gravity.
 
 ```bash
 node tools/simulate.mjs --games 25 --seed review
@@ -149,26 +156,28 @@ node tools/simulate.mjs --games 50 --seed balance --json > /tmp/shake-it-sim.jso
 
 Options: `--games N` (default 25), `--seed TEXT` (default `sim`), `--max-time SEC` (default 300), `--json`, `--verbose`/`-v`, `--help`. Missing values, non-positive/non-numeric counts/times and unknown flags fail with a `simulate:` error and non-zero exit code.
 
-Output summary (example from `--games 25 --seed review`, bot `tumble-v1`):
+Output summary (example from `--games 25 --seed review`, bot `tumble-v2`):
 
 ```text
-Shake It simulator — bot tumble-v1
+Shake It simulator — bot tumble-v2
 games 25  seed base "review"  finished 25/25  failures 0  (… ms)
-time s   min 132.5  median 159.5  mean 164.7  max 222.2
-score    min 1391  median 2037  mean 2194.6  max 3784
-batches  min 20  median 26  mean 27.2  max 40
-merges   min 168  median 254  mean 275.4  max 455
-top tier histogram: Apple:13  Pear:11  Pineapple:1
+time s   min 95.3  median 189.6  mean 185.4  max 289.2
+score    min 587  median 2356  mean 2357.3  max 4379
+batches  min 10  median 25  mean 25.2  max 40
+boss     min 2  median 5  mean 5  max 8
+merges   min 65  median 217  mean 214.3  max 379
+top tier histogram: Apple:9  Pear:12  Orange:1  Pineapple:3
 ```
 
 (These numbers are an example, not a hard threshold. `elapsedMs` appears only in the human-readable timing line, never in JSON.)
 
 What to look for after tuning:
 
-- **Failures = 0**: every game ends in `over` before `--max-time`, and runtime sanity checks over every step plus final checks find no non-finite values, spin beyond `MAX_SPIN`, wall/ceiling/floor escapes, invalid tilt, bad spawn specs or invalid timer. Each problem is prefixed with its step and sets a non-zero exit code.
+- **Failures = 0**: every game ends in `over` before `--max-time`, and runtime sanity checks over every step plus final checks find no non-finite values, spin beyond `MAX_SPIN`, wall/ceiling/floor escapes, invalid tilt, bad spawn/boss specs, invalid boss counters/`overReason` or invalid timer. Each problem is prefixed with its step and sets a non-zero exit code.
 - **Reasonable length**: the tilt bot lasting roughly 2–3 minutes (20–30 batches) means batches, merges and the rot line are balanced for an endless run. A dramatic rise/fall flags gravity, batch or overfill regressions.
 - **Merge rate**: merges should be a large fraction of spawned fruit (most fruit eventually merge); near-zero merges means the bot/tilt or physics broke. Score should correlate with top tier.
-- **Top tiers**: `tumble-v1` reliably reaches Apple/Pear and occasionally Pineapple (1 of 25 in the example run); Watermelon/Dragon fruit remain aspirational goals for humans. If a change makes Apple/Pear disappear, investigate.
+- **Boss waves**: the bot should clear every boss wave it meets (jostle cycle) and show `boss` counts of roughly 2–8; a game ending early with `overReason='boss'` means the bot/tilt or fuse collision broke.
+- **Top tiers**: `tumble-v2` reliably reaches Apple/Pear and occasionally Pineapple (3 of 25 in the example run); Watermelon/Dragon fruit remain aspirational goals for humans. If a change makes Apple/Pear disappear, investigate.
 - **Determinism**: `--json` output is byte-identical for the same command/seed (verified by unit test). A diff points to hidden randomness or iteration-order dependence.
 
 The simulator never writes files. With the 24-iteration solver, compound-silhouette work and per-step sanity checks, 25 games take roughly 2–3 minutes on a laptop (1–2 games ~5–10 s).
@@ -177,11 +186,11 @@ The simulator never writes files. With the 24-iteration solver, compound-silhoue
 
 A fixture is JSON containing:
 
-- `version: 1`, non-empty `description`, `seed` (non-empty string), `bot` (must equal the current `BOT_VERSION`, `tumble-v1`), `fixedDt: "1/120"`, `maxSteps` (positive integer);
+- `version: 1`, non-empty `description`, `seed` (non-empty string), `bot` (must equal the current `BOT_VERSION`, `tumble-v2`), `fixedDt: "1/120"`, `maxSteps` (positive integer);
 - `actions`: list of `{step, tiltX, tiltY}` tilt changes, sorted by step, non-negative integer step `< maxSteps`, finite `tiltX`/`tiltY` in `[-1, 1]`. Step `N` means the tilt is applied at the start of the Nth fixed step, before physics advances;
-- `expected`: **exactly** `status` (must be `"over"` for a full-game fixture), `steps`, `score`, `batches`, `merges`, `maxTier`, `time` (4 dp), and `stateHash`; no missing or extra keys.
+- `expected`: **exactly** `status` (must be `"over"` for a full-game fixture), `steps`, `score`, `batches`, `bossRound`, `merges`, `maxTier`, `time` (4 dp), and `stateHash`; no missing or extra keys.
 
-The state hash (`cyrb53:<hex>`) covers every deterministic gameplay field: status, score, batches, merges, maxTier, time (6 dp), overfill timer (6 dp), overTime, RNG state, tiltX/tiltY (3 dp), nextBatchTimer, batchInterval, accumulator, nextId, spawnTimer, spawnQueue specs (tier, x/vx/vy/spin 3 dp), and for each body in array order: id, tier, x/y/vx/vy/angle/spin (3 dp), `countable`, `touched`, and age (6 dp). Cosmetic effects, wall-clock values and DOM state are the only things excluded.
+The state hash (`cyrb53:<hex>`) covers every deterministic gameplay field: status, score, batches, bossRound, bossActive, bossTotal, bossRemaining, bossTimer, bossTimeLimit, merges, maxTier, time (6 dp), overfill timer (6 dp), overTime, overReason, RNG state, tiltX/tiltY (3 dp), nextBatchTimer, batchInterval, accumulator, nextId, spawnTimer, spawnQueue specs (tier, x, boss y, vx/vy/spin 3 dp, boss flag), and for each body in array order: id, tier, x/y/vx/vy/angle/spin (3 dp), `boss`, `countable`, `touched`, and age (6 dp). Cosmetic effects, wall-clock values and DOM state are the only things excluded.
 
 Verification fails on schema errors (including missing/invalid `description`, wrong `bot` version, wrong metadata, out-of-range tilt), any expected-field mismatch, any action not executed (`actionsRun`), or any runtime sanity problem sampled on any step. A hollow `{}` fixture, a missing `stateHash`, a trailing unreachable action or a transient NaN all fail non-zero. Library callers can pass `verifyFixture(fixture, {onAfterStep})` to inject transient corruption in tests; this covers the `runtimeSanity` branch.
 
@@ -202,7 +211,7 @@ node tools/simulate.mjs --games 25 --seed review
 npm test
 ```
 
-The committed fixture was regenerated after the incoming-exemption change (incoming fruit bumping/merging overhead stay exempt; only touching a countable fruit ends the exemption and merges inherit countability via OR and preserve the older parent age), the spawn-stagger cadence fix (average 0.085 s with carry remainder), and batch-spawn `maxTier` tracking. Current outcome: `over`, steps 18089, time 150.7417 s, batches 24, merges 228, score 1790, top Apple, 250 tilt actions, `stateHash=cyrb53:1c61a0277cd113`.
+The committed fixture was regenerated for the early-dump and boss-wave feature changes plus the `tumble-v2` bot (boss jostle heuristic, boss/overReason state and hash fields, boss spawn specs). Current outcome: `over`, steps 26305, time 219.2083 s, batches 30, boss 6 waves, merges 264, score 2956, top Pear, 405 tilt actions, `stateHash=cyrb53:6413b3d751bcf`.
 
 `makeFixture`/`--write-fixture` validate options (`--max-time` finite >0, non-empty seed), require the recorded run to end in `over` and pass runtime/final sanity, self-verify the generated fixture, and only then write the file. Invalid CLI options or missing values exit non-zero with a `replay:` message.
 

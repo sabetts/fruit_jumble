@@ -63,8 +63,13 @@
       score: $('score'),
       best: $('best'),
       nextCard: $('next-card'),
+      nextLabel: $('next-label'),
       nextName: $('next-name'),
       batchNum: $('batch-num'),
+      boss: $('boss'),
+      bossLeft: $('boss-left'),
+      bossTime: $('boss-time'),
+      bossFill: $('boss-fill'),
       menuBtn: $('btn-menu'),
       soundButtons: Array.from(document.querySelectorAll('.sound-toggle')),
       overlay: $('overlay'),
@@ -82,6 +87,7 @@
       hintTouch: $('hint-touch'),
       recenterBtn: $('btn-recenter'),
       ladder: $('ladder-canvas'),
+      overEyebrow: $('over-eyebrow'),
       overScore: $('over-score'),
       overSummary: $('over-summary'),
       overBest: $('over-best'),
@@ -148,9 +154,22 @@
       if (el.restartBtn) el.restartBtn.classList.remove('is-armed');
     }
 
-    const lastUi = { score: null, best: null, nextText: null, batch: null, status: null, nextAria: null };
+    const lastUi = {
+      score: null,
+      best: null,
+      nextText: null,
+      nextLabel: null,
+      badgeText: null,
+      nextClassKey: null,
+      status: null,
+      nextAria: null
+    };
     let lastDangerVisible = null;
     let lastDangerTransform = null;
+    let lastBossVisible = null;
+    let lastBossLeft = null;
+    let lastBossTime = null;
+    let lastBossTransform = null;
     let lastHintVisible = null;
 
     audio.setMuted(muted);
@@ -230,23 +249,72 @@
         lastUi.best = best;
       }
       const ready = state.status === 'ready';
-      const remaining = state.status === 'over' || ready ? 0 : Math.max(0, state.nextBatchTimer);
-      const nextText = ready ? '\u2014' : remaining.toFixed(1) + 's';
+      const over = state.status === 'over';
+      const bossOn = !ready && !over && state.bossActive;
+      const canDump = state.status === 'playing' && !state.bossActive && state.spawnQueue.length === 0;
+      const nextIsBoss = !bossOn && !ready && !over && (state.batches + 1) % CONFIG.BOSS_EVERY_BATCHES === 0;
+      let nextLabel;
+      let nextText;
+      let badgeText;
+      let nextAria;
+      if (ready) {
+        nextLabel = 'Next batch';
+        nextText = '\u2014';
+        badgeText = '#\u2013';
+        nextAria = 'Next batch';
+      } else if (over) {
+        if (state.bossActive) {
+          nextLabel = 'Boss wave';
+          nextText = '0.0s';
+          badgeText = '!' + state.bossRemaining;
+          nextAria = 'Boss wave failed';
+        } else {
+          nextLabel = 'Next batch';
+          nextText = '0.0s';
+          badgeText = '#' + state.batches;
+          nextAria = 'Next batch';
+        }
+      } else if (bossOn) {
+        const remainingBoss = Math.max(0, state.bossTimer);
+        nextLabel = 'Boss wave';
+        nextText = remainingBoss.toFixed(1) + 's';
+        badgeText = '!' + state.bossRemaining;
+        nextAria = `Boss wave ${state.bossRound}, ${state.bossRemaining} fuse fruit left, ${remainingBoss.toFixed(1)} seconds`;
+      } else {
+        const remaining = Math.max(0, state.nextBatchTimer);
+        nextLabel = nextIsBoss ? 'Boss next' : 'Next batch';
+        nextText = remaining.toFixed(1) + 's';
+        badgeText = '#' + state.batches;
+        nextAria =
+          `${nextIsBoss ? 'Boss wave' : 'Next batch'} in ${remaining.toFixed(1)} seconds` +
+          (nextIsBoss ? `, boss wave ${state.bossRound + 1}` : '') +
+          (canDump ? '. Activate or press Space to dump early.' : '');
+      }
       if (force || lastUi.nextText !== nextText) {
         el.nextName.textContent = nextText;
         lastUi.nextText = nextText;
       }
-      const batch = state.batches;
-      if (force || lastUi.batch !== batch) {
-        el.batchNum.textContent = ready ? '\u2013' : String(batch);
-        lastUi.batch = batch;
+      if (force || lastUi.nextLabel !== nextLabel) {
+        el.nextLabel.textContent = nextLabel;
+        lastUi.nextLabel = nextLabel;
+      }
+      if (force || lastUi.badgeText !== badgeText) {
+        el.batchNum.textContent = badgeText;
+        lastUi.badgeText = badgeText;
       }
       if (el.nextCard) {
-        const nextAria = ready ? 'Next batch' : `Batch ${batch}, next batch in ${remaining.toFixed(1)} seconds`;
+        const classKey = `${bossOn ? 'b' : ''}${canDump ? 'a' : ''}`;
+        if (force || lastUi.nextClassKey !== classKey) {
+          el.nextCard.classList.toggle('is-boss', bossOn);
+          el.nextCard.classList.toggle('is-actionable', canDump);
+          lastUi.nextClassKey = classKey;
+        }
         if (force || lastUi.nextAria !== nextAria) {
           el.nextCard.setAttribute('aria-label', nextAria);
           lastUi.nextAria = nextAria;
         }
+        el.nextCard.setAttribute('aria-disabled', canDump ? 'false' : 'true');
+        el.nextCard.title = canDump ? (nextIsBoss ? 'Dump the boss wave early (Space)' : 'Dump the next batch now (Space)') : '';
       }
       if (force || lastUi.status !== state.status) {
         syncBodyStatus();
@@ -270,6 +338,31 @@
       if (lastDangerTransform !== transform) {
         el.dangerFill.style.transform = transform;
         lastDangerTransform = transform;
+      }
+    }
+
+    function updateBoss() {
+      const show = !!state && state.status === 'playing' && state.bossActive;
+      if (lastBossVisible !== show) {
+        el.boss.hidden = !show;
+        lastBossVisible = show;
+      }
+      if (!show) return;
+      const left = String(state.bossRemaining);
+      if (lastBossLeft !== left) {
+        el.bossLeft.textContent = left;
+        lastBossLeft = left;
+      }
+      const time = Math.max(0, state.bossTimer).toFixed(1) + 's';
+      if (lastBossTime !== time) {
+        el.bossTime.textContent = time;
+        lastBossTime = time;
+      }
+      const fraction = state.bossTimeLimit > 0 ? Math.max(0, Math.min(1, state.bossTimer / state.bossTimeLimit)) : 0;
+      const transform = `scaleX(${fraction.toFixed(3)})`;
+      if (lastBossTransform !== transform) {
+        el.bossFill.style.transform = transform;
+        lastBossTransform = transform;
       }
     }
 
@@ -312,8 +405,10 @@
       el.overTime.textContent = duration;
       el.newBest.hidden = !newBest;
       const summary = `Score ${state.score}. Best ${best}. Batches survived ${state.batches} in ${duration}. Biggest fruit ${biggest}.`;
+      if (el.overEyebrow) el.overEyebrow.textContent = state.overReason === 'boss' ? 'Boss wave failed!' : "Bin's full!";
       el.overSummary.textContent = summary;
-      el.live.textContent = 'Game over. ' + summary;
+      const prefix = state.overReason === 'boss' ? 'Boss wave failed. ' : '';
+      el.live.textContent = prefix + 'Game over. ' + summary;
       renderer.drawPreview(el.overFruit, state.maxTier);
     }
 
@@ -418,14 +513,20 @@
       fx.clear();
       lastDangerVisible = null;
       lastDangerTransform = null;
+      lastBossVisible = null;
+      lastBossLeft = null;
+      lastBossTime = null;
+      lastBossTransform = null;
       lastHintVisible = null;
       el.danger.hidden = true;
+      el.boss.hidden = true;
       lastFrame = 0;
       renderDirty = true;
 
       showOverlay('start');
       updateHud(true);
       updateDanger();
+      updateBoss();
       updateHint();
       syncBodyStatus();
     }
@@ -643,6 +744,9 @@
       let mergesThisCall = 0;
       let gainedThisCall = 0;
       let lastMerge = null;
+      let annihilations = 0;
+      let annihilationGained = 0;
+      let lastAnnihilation = null;
       let gameOver = false;
       for (let i = 0; i < events.length; i++) {
         const ev = events[i];
@@ -652,9 +756,26 @@
           mergesThisCall++;
           gainedThisCall += ev.gained;
           lastMerge = ev;
+        } else if (ev.type === 'annihilate') {
+          fx.emitAnnihilate(ev);
+          audio.play('annihilate');
+          annihilations++;
+          annihilationGained += ev.gained;
+          lastAnnihilation = ev;
+        } else if (ev.type === 'boss-clear') {
+          fx.emitBossClear(ev);
+          audio.play('boss-clear');
+          announcements.push(`Boss wave ${ev.round} cleared! Plus ${ev.bonus}. Score ${ev.score}.`);
+        } else if (ev.type === 'spawn') {
+          if (ev.boss) fx.emitBossSpawn(ev);
         } else if (ev.type === 'batch') {
-          audio.play('batch');
-          announcements.push(`Batch ${ev.index} incoming with ${ev.count} fruit.`);
+          if (ev.boss) {
+            audio.play('boss');
+            announcements.push(`Boss wave ${ev.bossRound}! Pair ${ev.count} fuse fruit before the timer runs out.`);
+          } else {
+            audio.play('batch');
+            announcements.push(`Batch ${ev.index} incoming with ${ev.count} fruit.`);
+          }
         } else if (ev.type === 'gameover') {
           fx.emitGameOver();
           audio.play('gameover');
@@ -663,7 +784,7 @@
           break;
         }
       }
-      // endGame already wrote the complete game-over summary to #live; never overwrite it with merges.
+      // endGame already wrote the complete game-over summary to #live; never overwrite it with other events.
       if (gameOver) return;
       // Coalesce same-step cascades into one polite announcement so the live region is not spammed.
       if (mergesThisCall === 1 && lastMerge) {
@@ -671,7 +792,26 @@
       } else if (mergesThisCall > 1 && lastMerge) {
         announcements.push(`Merged ${mergesThisCall} times. Plus ${gainedThisCall}. Score ${lastMerge.score}.`);
       }
+      if (annihilations === 1 && lastAnnihilation) {
+        announcements.push(`Fuse fruit annihilated. Plus ${annihilationGained}. Score ${lastAnnihilation.score}.`);
+      } else if (annihilations > 1 && lastAnnihilation) {
+        announcements.push(`Fuse fruit annihilated ${annihilations} times. Plus ${annihilationGained}. Score ${lastAnnihilation.score}.`);
+      }
       if (announcements.length > 0) el.live.textContent = announcements.join(' ');
+    }
+
+    function attemptEarlyDump() {
+      if (!state || state.status !== 'playing' || overlayScreen) {
+        return { type: 'reject', reason: 'not-playing' };
+      }
+      const result = engine.requestEarlyDump(state);
+      if (result.type === 'dump') {
+        audio.unlock();
+        updateHud(true);
+      } else {
+        audio.play('deny');
+      }
+      return result;
     }
 
     // ---------- input ----------
@@ -834,6 +974,10 @@
           recenterTilt(true);
           event.preventDefault();
         }
+      } else if (key === ' ' || key === 'Spacebar' || key === 'Enter') {
+        if (isButtonTarget(event.target)) return;
+        event.preventDefault();
+        if (state.status === 'playing') attemptEarlyDump();
       } else if (key === 'p' || key === 'P' || key === 'Escape') {
         event.preventDefault();
         togglePause();
@@ -874,7 +1018,7 @@
         `fps ${smoothedFps.toFixed(0)}  status ${s.status}  t ${s.time.toFixed(2)}s  score ${s.score}  best ${best}\n` +
         `bodies ${s.bodies.length}  overfull ${overfull}  overfill ${s.overfillTimer.toFixed(2)}/${CONFIG.OVERFILL_GRACE}  pending ${s.spawnQueue.length}\n` +
         `batch ${s.batches}  next ${Math.max(0, s.nextBatchTimer).toFixed(2)}s  tilt ${s.tiltX.toFixed(2)},${s.tiltY.toFixed(2)}  g ${g.x.toFixed(2)},${g.y.toFixed(2)}\n` +
-        `merges ${s.merges}  seed ${s.seed}`
+        `boss ${s.bossRound} ${s.bossActive ? 'ACTIVE ' + s.bossRemaining + '/' + s.bossTotal + ' ' + s.bossTimer.toFixed(1) + 's' : 'idle'}  merges ${s.merges}  seed ${s.seed}`
       );
     }
 
@@ -887,6 +1031,13 @@
         score: s.score,
         best,
         batches: s.batches,
+        bossRound: s.bossRound,
+        bossActive: s.bossActive,
+        bossTotal: s.bossTotal,
+        bossRemaining: s.bossRemaining,
+        bossTimer: +Math.max(0, s.bossTimer).toFixed(4),
+        bossTimeLimit: +s.bossTimeLimit.toFixed(4),
+        overReason: s.overReason,
         merges: s.merges,
         maxTier: s.maxTier,
         tiltX: +s.tiltX.toFixed(3),
@@ -915,6 +1066,7 @@
           r: b.r,
           angle: +b.angle.toFixed(3),
           spin: +b.spin.toFixed(3),
+          boss: b.boss,
           countable: b.countable
         }))
       };
@@ -923,6 +1075,7 @@
     function forceGameOver() {
       if (!state || (state.status !== 'playing' && state.status !== 'paused')) return snapshot();
       state.status = 'over';
+      state.overReason = 'overfill';
       state.overfillTimer = CONFIG.OVERFILL_GRACE;
       state.overTime = state.time;
       state.accumulator = 0;
@@ -932,6 +1085,7 @@
       audio.play('gameover');
       endGame();
       updateDanger();
+      updateBoss();
       updateHint();
       return snapshot();
     }
@@ -975,6 +1129,7 @@
         syncBest();
         updateHud(true);
         updateDanger();
+        updateBoss();
         updateHint();
         return snapshot();
       },
@@ -983,12 +1138,18 @@
         const info = engine.forceNextBatch(state);
         renderDirty = true;
         updateHud(true);
+        updateBoss();
         return info;
       },
       addFruit(tier, x, y, options) {
         const body = engine.addFruit(state, tier, x, y, options || {});
         renderDirty = true;
-        return { id: body.id, tier: body.tier, x: body.x, y: body.y };
+        return { id: body.id, tier: body.tier, x: body.x, y: body.y, boss: body.boss };
+      },
+      addBossFruit(x, y, options) {
+        const body = engine.addBossFruit(state, Number(x), Number(y), options || {});
+        renderDirty = true;
+        return { id: body.id, tier: body.tier, x: body.x, y: body.y, boss: body.boss };
       },
       setOverfill(seconds) {
         state.overfillTimer = Math.max(0, Math.min(CONFIG.OVERFILL_GRACE, Number(seconds) || 0));
@@ -997,6 +1158,15 @@
         return state.overfillTimer;
       },
       clearSpawns() {
+        state.spawnQueue = [];
+        state.spawnTimer = 0;
+        state.nextBatchTimer = CONFIG.BATCH_BASE_INTERVAL;
+        renderDirty = true;
+        updateHud(true);
+        return snapshot();
+      },
+      clearBodies() {
+        state.bodies = [];
         state.spawnQueue = [];
         state.spawnTimer = 0;
         state.nextBatchTimer = CONFIG.BATCH_BASE_INTERVAL;
@@ -1015,6 +1185,13 @@
         state.score = 0;
         state.merges = 0;
         state.overfillTimer = 0;
+        state.overReason = null;
+        state.bossRound = 0;
+        state.bossActive = false;
+        state.bossTotal = 0;
+        state.bossRemaining = 0;
+        state.bossTimer = 0;
+        state.bossTimeLimit = 0;
         const tier = tiers.MAX_TIER;
         state.maxTier = Math.max(state.maxTier, tier);
         const ext = engine.tierExtents(tier, 0);
@@ -1028,6 +1205,7 @@
         renderDirty = true;
         updateHud(true);
         updateDanger();
+        updateBoss();
         updateHint();
         return snapshot();
       },
@@ -1083,6 +1261,7 @@
 
       updateHud(false);
       updateDanger();
+      updateBoss();
       updateHint();
       const shouldRender = state.status === 'playing' || renderDirty || (state.status === 'over' && fxActive());
       if (shouldRender) {
@@ -1111,6 +1290,11 @@
     el.menuBtn.addEventListener('click', () => {
       openMenu();
     });
+    if (el.nextCard) {
+      el.nextCard.addEventListener('click', () => {
+        attemptEarlyDump();
+      });
+    }
     for (const button of el.soundButtons) {
       button.addEventListener('click', () => {
         audio.unlock();

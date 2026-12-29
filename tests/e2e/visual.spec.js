@@ -280,6 +280,7 @@ test.describe('390x844 phone screenshots', () => {
     expect(startGap).toBeGreaterThanOrEqual(4);
     await expectTouchTarget(page.getByTestId('play'), 48);
     await expectTouchTarget(page.locator('#btn-start-sound'), 44);
+    await expectTouchTarget(page.getByTestId('next-card'), 44);
     const header = await headerSpacing(page);
     expect(header.menu.width).toBeLessThanOrEqual(38);
     expectSameHeaderRow(header);
@@ -331,7 +332,7 @@ test.describe('390x844 phone screenshots', () => {
     expect(snap.merges).toBeGreaterThan(3);
     expect(snap.bodies.length).toBeGreaterThan(3);
     await expect(page.getByTestId('score')).toHaveText(String(snap.score));
-    await expect(page.getByTestId('batch-num')).toHaveText('1');
+    await expect(page.getByTestId('batch-num')).toHaveText('#1');
     await expect(page.locator('#debug-panel')).toBeHidden();
     await expectNoHorizontalOverflow(page);
     await page.screenshot({ path: shot('phone-play.png'), animations: 'disabled' });
@@ -362,6 +363,44 @@ test.describe('390x844 phone screenshots', () => {
     await waitFrames(page, 2);
     await page.screenshot({ path: shot('phone-over.png'), animations: 'disabled' });
     expect(blockedRequests(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('boss wave banner and fuse fruit screenshot', async ({ page }) => {
+    const errors = watchErrors(page);
+    await openDebug(page, { seed: 'visual-boss' });
+    await hideDebugPanel(page);
+    await startPlaying(page);
+    await page.evaluate(() => {
+      const si = window.__shakeIt;
+      si.freeze(true);
+      si.setTilt(0, 0);
+      si.clearSpawns();
+      for (let i = 0; i < 4; i++) si.nextBatch();
+      si.step(0.45);
+    });
+    await waitFrames(page, 2);
+    const snap = await snapshot(page);
+    expect(snap.status).toBe('playing');
+    expect(snap.bossActive).toBe(true);
+    expect(snap.bodies.filter((b) => b.boss).length).toBe(2);
+    await expect(page.locator('#boss')).toBeVisible();
+    await expect(page.locator('#boss .boss-label')).toHaveText('Boss wave!');
+    await expect(page.locator('#boss-left')).toHaveText('2');
+    await expect(page.getByTestId('next-label')).toHaveText('Boss wave');
+    await expect(page.getByTestId('batch-num')).toHaveText('!2');
+    const geometry = await page.evaluate(() => {
+      const pill = document.getElementById('boss').getBoundingClientRect();
+      const stage = document.getElementById('stage').getBoundingClientRect();
+      return {
+        withinStage: pill.top >= stage.top && pill.bottom <= stage.bottom && pill.left >= stage.left && pill.right <= stage.right,
+        clipped: document.getElementById('boss').scrollWidth > document.getElementById('boss').clientWidth + 1
+      };
+    });
+    expect(geometry.withinStage).toBe(true);
+    expect(geometry.clipped).toBe(false);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: shot('phone-boss.png'), animations: 'disabled' });
     expect(errors).toEqual([]);
   });
 
@@ -432,6 +471,7 @@ test.describe('320x568 small phone layout', () => {
     expect(header.menu.width).toBeLessThanOrEqual(38);
     expectSameHeaderRow(header);
     await expectTouchTarget(page.locator('#btn-menu'), 44);
+    await expectTouchTarget(page.getByTestId('next-card'), 44);
     const board = await playfieldLayout(page);
     expect(board.bottomGap).toBeGreaterThanOrEqual(39);
     await page.screenshot({ path: shot('small-start.png'), animations: 'disabled' });
@@ -466,7 +506,7 @@ test.describe('320x568 small phone layout', () => {
     });
     expect(nextFit.nameScroll).toBeLessThanOrEqual(nextFit.nameClient);
     expect(nextFit.nextText).toMatch(/^\d+\.\ds$/);
-    expect(nextFit.badgeText).toBe('1');
+    expect(nextFit.badgeText).toBe('#1');
     expect(nextFit.badgeScroll).toBeLessThanOrEqual(nextFit.badgeClient);
     expect(nextFit.sixDigit.scroll).toBeLessThanOrEqual(nextFit.sixDigit.client);
     for (const label of nextFit.labels) {

@@ -83,6 +83,118 @@
       }
     }
 
+    function emitBossSpawn(event) {
+      const r = event.r || 32;
+      rings.push({
+        x: event.x,
+        y: event.y,
+        r0: r * 0.35,
+        r1: r * 2.35,
+        color: '#ffb347',
+        life: 0.36,
+        ttl: 0.36
+      });
+      if (reducedMotion) return;
+      for (let i = 0; i < 7; i++) {
+        const angle = rand(0, TAU);
+        const speed = rand(50, 170);
+        particles.push({
+          x: event.x + Math.cos(angle) * r * 0.3,
+          y: event.y + Math.sin(angle) * r * 0.3,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - rand(30, 100),
+          r: rand(2, 4.2),
+          color: i % 2 ? '#ffd23f' : '#ff7a2f',
+          life: rand(0.3, 0.5),
+          ttl: 0.5,
+          gravity: rand(500, 800)
+        });
+      }
+    }
+
+    function emitAnnihilate(event) {
+      const r = event.r || 32;
+      rings.push({
+        x: event.x,
+        y: event.y,
+        r0: r * 0.7,
+        r1: r * 3.3,
+        color: '#ffb347',
+        life: 0.46,
+        ttl: 0.46
+      });
+      texts.push({
+        x: event.x,
+        y: event.y - r * 0.55,
+        text: '+' + event.gained,
+        combo: '',
+        size: 22,
+        color: '#ffd23f',
+        life: 0.95,
+        ttl: 0.95
+      });
+      if (reducedMotion) return;
+      const count = 20;
+      const palette = ['#ffd23f', '#ff7a2f', '#fff4de', '#9a4a8c'];
+      for (let i = 0; i < count; i++) {
+        const angle = rand(0, TAU);
+        const speed = rand(110, 430);
+        particles.push({
+          x: event.x + Math.cos(angle) * r * 0.25,
+          y: event.y + Math.sin(angle) * r * 0.25,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - rand(20, 120),
+          r: rand(2.4, 5),
+          color: palette[i % palette.length],
+          life: rand(0.35, 0.68),
+          ttl: 0.68,
+          gravity: rand(600, 980)
+        });
+      }
+      shake = Math.min(9, Math.max(shake, 5.2));
+    }
+
+    function emitBossClear(event) {
+      const r = event.r || 32;
+      rings.push({
+        x: event.x,
+        y: event.y,
+        r0: r * 0.9,
+        r1: r * 4.2,
+        color: '#ffd23f',
+        life: 0.62,
+        ttl: 0.62
+      });
+      texts.push({
+        x: event.x,
+        y: event.y - r * 0.8,
+        text: '+' + event.bonus,
+        combo: 'BOSS!',
+        size: 25,
+        color: '#ffd23f',
+        life: 1.25,
+        ttl: 1.25
+      });
+      if (reducedMotion) return;
+      const palette = ['#ffd23f', '#ffb347', '#fff4de', '#b9df4f'];
+      for (let i = 0; i < 22; i++) {
+        const angle = rand(0, TAU);
+        const speed = rand(120, 380);
+        particles.push({
+          x: event.x + Math.cos(angle) * r * 0.4,
+          y: event.y + Math.sin(angle) * r * 0.4,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - rand(80, 200),
+          r: rand(2.2, 4.8),
+          color: palette[i % palette.length],
+          life: rand(0.45, 0.85),
+          ttl: 0.85,
+          gravity: rand(500, 850)
+        });
+      }
+      shake = Math.min(9, Math.max(shake, 5.8));
+    }
+
     function emitGameOver() {
       if (reducedMotion) {
         shake = 0;
@@ -245,6 +357,9 @@
 
     return {
       emitMerge,
+      emitBossSpawn,
+      emitAnnihilate,
+      emitBossClear,
       emitGameOver,
       update,
       draw,

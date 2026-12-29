@@ -43,6 +43,16 @@
     BATCH_BASE_SIZE: 8,
     BATCH_SIZE_STEP_EVERY: 3,
     BATCH_MAX_SIZE: 14,
+    BOSS_EVERY_BATCHES: 5,
+    BOSS_BASE_COUNT: 2,
+    BOSS_COUNT_STEP: 2,
+    BOSS_MAX_COUNT: 12,
+    BOSS_TIME_LIMIT: 20,
+    BOSS_PAIR_POINTS: 25,
+    BOSS_CLEAR_BONUS: 50,
+    BOSS_TIER: 3,
+    BOSS_RING_RY: 150,
+    BOSS_RING_PAD: 6,
     SPAWN_STAGGER: 0.085,
     SPAWN_VY_MIN: 120,
     SPAWN_VY_MAX: 420,
@@ -225,6 +235,7 @@
       angle: wrapAngle(opts.angle || 0),
       spin: clampSpin(opts.spin || 0),
       mass: bodyMass(radius),
+      boss: !!opts.boss,
       countable: opts.countable !== false,
       touched: false,
       age: opts.age || 0
@@ -249,22 +260,72 @@
     return { tier: tierIndex, x, vx, vy, spin };
   }
 
-  /** Schedule a batch immediately: draw all its fruit and reset the next-batch timer. */
+  function bossCountFor(round) {
+    const r = Math.max(1, Math.floor(Number(round) || 1));
+    return Math.min(CONFIG.BOSS_MAX_COUNT, CONFIG.BOSS_BASE_COUNT + (r - 1) * CONFIG.BOSS_COUNT_STEP);
+  }
+
+  /** Special fuse fruit spawn around an ellipse inside the safe crate area, all far apart. */
+  function drawBossSpecs(count) {
+    const radius = tiers.LIST[CONFIG.BOSS_TIER].r;
+    const pad = CONFIG.BOSS_RING_PAD;
+    const rx = (WORLD.RIGHT - WORLD.LEFT) / 2 - radius - pad;
+    const ry = CONFIG.BOSS_RING_RY;
+    const cx = WORLD.W / 2;
+    const cy = WORLD.RIM_Y + pad + radius + ry;
+    const specs = [];
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * TAU;
+      specs.push({
+        tier: CONFIG.BOSS_TIER,
+        x: cx + Math.cos(angle) * rx,
+        y: cy + Math.sin(angle) * ry,
+        vx: 0,
+        vy: 0,
+        spin: 0,
+        boss: true
+      });
+    }
+    return specs;
+  }
+
+  /** Schedule a batch (or boss wave) immediately: draw all specs and reset the next-batch timer. */
   function scheduleBatch(state) {
     state.batches++;
-    const count = batchSizeFor(state.batches);
     const interval = batchIntervalFor(state.batches);
     state.batchInterval = interval;
     state.nextBatchTimer = interval;
     state.spawnQueue = [];
-    for (let i = 0; i < count; i++) state.spawnQueue.push(drawBatchSpec(state));
     state.spawnTimer = 0;
-    return { index: state.batches, count, interval };
+    const isBoss = state.batches % CONFIG.BOSS_EVERY_BATCHES === 0;
+    if (isBoss) {
+      state.bossRound++;
+      const bossCount = bossCountFor(state.bossRound);
+      state.bossActive = true;
+      state.bossTotal = bossCount;
+      state.bossRemaining = bossCount;
+      state.bossTimeLimit = CONFIG.BOSS_TIME_LIMIT;
+      state.bossTimer = CONFIG.BOSS_TIME_LIMIT;
+      state.spawnQueue = drawBossSpecs(bossCount);
+      return { index: state.batches, count: bossCount, interval, boss: true, bossRound: state.bossRound };
+    }
+    const count = batchSizeFor(state.batches);
+    for (let i = 0; i < count; i++) state.spawnQueue.push(drawBatchSpec(state));
+    return { index: state.batches, count, interval, boss: false, bossRound: state.bossRound };
   }
 
   function forceNextBatch(state) {
-    if (state.status !== 'playing') return null;
+    if (state.status !== 'playing' || state.bossActive) return null;
     return scheduleBatch(state);
+  }
+
+  /** Player-triggered early batch dump: skip the remaining countdown on the next fixed step. */
+  function requestEarlyDump(state) {
+    if (state.status !== 'playing') return { type: 'reject', reason: 'not-playing' };
+    if (state.bossActive) return { type: 'reject', reason: 'boss' };
+    if (state.spawnQueue.length > 0) return { type: 'reject', reason: 'spawning' };
+    state.nextBatchTimer = 0;
+    return { type: 'dump' };
   }
 
   function createGame(seedOrOptions) {
@@ -290,6 +351,13 @@
       spawnTimer: 0,
       overfillTimer: 0,
       overTime: null,
+      overReason: null,
+      bossRound: 0,
+      bossActive: false,
+      bossTotal: 0,
+      bossRemaining: 0,
+      bossTimer: 0,
+      bossTimeLimit: 0,
       accumulator: 0
     };
   }
@@ -336,7 +404,23 @@
     const body = makeBody(state, t, x, y, options || {});
     clampBodyToWorld(body);
     state.bodies.push(body);
-    if (t > state.maxTier) state.maxTier = t;
+    if (!body.boss && t > state.maxTier) state.maxTier = t;
+    return body;
+  }
+
+  /** Add a special fuse/boss fruit directly (debug/tests); regular play spawns them in boss waves. */
+  function addBossFruit(state, x, y, options) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new RangeError('addBossFruit: x and y must be finite');
+    }
+    const opts = options || {};
+    const body = makeBody(state, CONFIG.BOSS_TIER, x, y, {
+      ...opts,
+      boss: true,
+      countable: opts.countable !== false
+    });
+    clampBodyToWorld(body);
+    state.bodies.push(body);
     return body;
   }
 
@@ -426,7 +510,7 @@
 
   function solvePair(a, b, iteration, contactPairs, seenPairs, bounceCandidates, frameA, frameB) {
     const key = a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id;
-    const merging = a.tier === b.tier && a.tier < tiers.MAX_TIER;
+    const merging = !a.boss && !b.boss && a.tier === b.tier && a.tier < tiers.MAX_TIER;
     const invA = 1 / a.mass;
     const invB = 1 / b.mass;
     const invSum = invA + invB;
@@ -632,11 +716,20 @@
 
     state.time += dt;
 
-    // Next batch arrives when the countdown reaches zero.
-    state.nextBatchTimer -= dt;
-    if (state.nextBatchTimer <= 0) {
-      const info = scheduleBatch(state);
-      events.push({ type: 'batch', index: info.index, count: info.count, interval: info.interval });
+    // Next batch arrives when the countdown reaches zero; the countdown pauses during a boss wave.
+    if (!state.bossActive) {
+      state.nextBatchTimer -= dt;
+      if (state.nextBatchTimer <= 0) {
+        const info = scheduleBatch(state);
+        events.push({
+          type: 'batch',
+          index: info.index,
+          count: info.count,
+          interval: info.interval,
+          boss: info.boss,
+          bossRound: info.boss ? info.bossRound : state.bossRound
+        });
+      }
     }
 
     // Release queued batch fruit one by one from the top of the crate. Decrement first and
@@ -646,17 +739,20 @@
       if (state.spawnTimer <= 0) {
         const spec = state.spawnQueue.shift();
         const ext = tierExtents(spec.tier, 0);
-        const y = WORLD.TOP_Y + CONFIG.SPAWN_TOP_PAD - ext.minY;
+        const isBoss = !!spec.boss;
+        const y = isBoss && Number.isFinite(spec.y) ? spec.y : WORLD.TOP_Y + CONFIG.SPAWN_TOP_PAD - ext.minY;
         const body = makeBody(state, spec.tier, spec.x, y, {
           vx: spec.vx,
           vy: spec.vy,
           angle: 0,
           spin: spec.spin,
-          countable: false
+          countable: isBoss,
+          boss: isBoss
         });
+        if (isBoss) clampBodyToWorld(body);
         state.bodies.push(body);
-        if (spec.tier > state.maxTier) state.maxTier = spec.tier;
-        events.push({ type: 'spawn', bodyId: body.id, tier: spec.tier, x: body.x, y: body.y, batch: state.batches });
+        if (!isBoss && spec.tier > state.maxTier) state.maxTier = spec.tier;
+        events.push({ type: 'spawn', bodyId: body.id, tier: spec.tier, x: body.x, y: body.y, r: body.r, batch: state.batches, boss: isBoss });
         state.spawnTimer += CONFIG.SPAWN_STAGGER;
       }
     }
@@ -721,6 +817,45 @@
       const a = contactPairs[i][0];
       const b = contactPairs[i][1];
       if (dead.has(a.id) || dead.has(b.id)) continue;
+      if (a.boss || b.boss) {
+        if (!a.boss || !b.boss) continue;
+        // Two fuse/boss fruit annihilate instead of merging into a bigger fruit.
+        const ax = (a.x + b.x) / 2;
+        const ay = (a.y + b.y) / 2;
+        dead.add(a.id);
+        dead.add(b.id);
+        if (state.bossActive) state.bossRemaining = Math.max(0, state.bossRemaining - 2);
+        const gained = CONFIG.BOSS_PAIR_POINTS;
+        state.score += gained;
+        events.push({
+          type: 'annihilate',
+          x: ax,
+          y: ay,
+          bodyIds: [a.id, b.id],
+          r: a.r,
+          gained,
+          score: state.score,
+          remaining: state.bossActive ? state.bossRemaining : 0,
+          round: state.bossRound
+        });
+        if (state.bossActive && state.bossRemaining === 0) {
+          state.bossActive = false;
+          state.bossTimer = 0;
+          state.nextBatchTimer = state.batchInterval;
+          const bonus = CONFIG.BOSS_CLEAR_BONUS;
+          state.score += bonus;
+          events.push({
+            type: 'boss-clear',
+            x: ax,
+            y: ay,
+            r: a.r,
+            round: state.bossRound,
+            bonus,
+            score: state.score
+          });
+        }
+        continue;
+      }
       if (a.tier !== b.tier || a.tier >= tiers.MAX_TIER) continue;
 
       const nextTier = a.tier + 1;
@@ -813,6 +948,20 @@
       attacker.vy += candidate.ny * add;
     }
 
+    // Boss wave failure: if any fuse fruit is left when the countdown ends, the run is over.
+    if (state.bossActive) {
+      state.bossTimer -= dt;
+      if (state.bossTimer <= 0) {
+        state.bossTimer = 0;
+        state.status = 'over';
+        state.overReason = 'boss';
+        state.overTime = state.time;
+        state.accumulator = 0;
+        events.push({ type: 'gameover', reason: 'boss', score: state.score, time: state.time });
+        return events;
+      }
+    }
+
     // "Bin full" rule: countable fruit sticking above the rim starts one shared timer.
     let anyOver = false;
     for (let i = 0; i < state.bodies.length; i++) {
@@ -827,9 +976,10 @@
       if (state.overfillTimer + 1e-9 >= CONFIG.OVERFILL_GRACE) {
         state.overfillTimer = CONFIG.OVERFILL_GRACE;
         state.status = 'over';
+        state.overReason = 'overfill';
         state.overTime = state.time;
         state.accumulator = 0;
-        events.push({ type: 'gameover', score: state.score, time: state.time });
+        events.push({ type: 'gameover', reason: 'overfill', score: state.score, time: state.time });
       }
     } else {
       state.overfillTimer = 0;
@@ -890,8 +1040,11 @@
     gravityDir,
     batchIntervalFor,
     batchSizeFor,
+    bossCountFor,
     forceNextBatch,
+    requestEarlyDump,
     addFruit,
+    addBossFruit,
     step,
     advance,
     run,

@@ -92,6 +92,20 @@
         case 'deny':
           tone(175, t, 0.06, 'triangle', 0.1, 140);
           break;
+        case 'boss':
+          tone(130.81, t, 0.22, 'triangle', 0.26, 110);
+          tone(196, t + 0.14, 0.22, 'triangle', 0.22, 174.61);
+          tone(261.63, t + 0.28, 0.28, 'sawtooth', 0.1, 246.94);
+          break;
+        case 'annihilate':
+          tone(190, t, 0.2, 'triangle', 0.3, 55);
+          tone(95, t + 0.02, 0.24, 'sawtooth', 0.12, 38);
+          break;
+        case 'boss-clear':
+          [392, 523.25, 659.25, 783.99].forEach((f, i) => {
+            tone(f, t + i * 0.09, 0.18, 'triangle', 0.2);
+          });
+          break;
         case 'pause':
           tone(420, t, 0.07, 'sine', 0.14, 340);
           break;

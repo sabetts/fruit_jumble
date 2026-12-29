@@ -100,6 +100,7 @@ function main() {
       steps: run.steps,
       score: summary.score,
       batches: summary.batches,
+      bossRound: summary.bossRound,
       merges: summary.merges,
       maxTier: summary.maxTier,
       maxTierName: summary.maxTierName,
@@ -111,7 +112,7 @@ function main() {
     games.push(game);
     if (args.verbose && !args.json) {
       console.log(
-        `${seed.padEnd(18)} ${game.status.padEnd(7)} t=${fmt(game.time)}s batches=${game.batches} merges=${game.merges} score=${game.score} top=${game.maxTierName}` +
+        `${seed.padEnd(18)} ${game.status.padEnd(7)} t=${fmt(game.time)}s batches=${game.batches} boss=${game.bossRound} merges=${game.merges} score=${game.score} top=${game.maxTierName}` +
           (problems.length ? '  !! ' + problems.join('; ') : '')
       );
     }
@@ -128,6 +129,7 @@ function main() {
     time: stats(games.map((g) => g.time)),
     score: stats(games.map((g) => g.score)),
     batches: stats(games.map((g) => g.batches)),
+    bossWaves: stats(games.map((g) => g.bossRound)),
     merges: stats(games.map((g) => g.merges)),
     maxTierHistogram: tierHistogram,
     maxTierOverall: Math.max(...games.map((g) => g.maxTier)),
@@ -143,6 +145,7 @@ function main() {
     console.log(`time s   min ${fmt(aggregate.time.min)}  median ${fmt(aggregate.time.median)}  mean ${fmt(aggregate.time.mean)}  max ${fmt(aggregate.time.max)}`);
     console.log(`score    min ${fmt(aggregate.score.min)}  median ${fmt(aggregate.score.median)}  mean ${fmt(aggregate.score.mean)}  max ${fmt(aggregate.score.max)}`);
     console.log(`batches  min ${fmt(aggregate.batches.min, 0)}  median ${fmt(aggregate.batches.median, 0)}  mean ${fmt(aggregate.batches.mean)}  max ${fmt(aggregate.batches.max, 0)}`);
+    console.log(`boss     min ${fmt(aggregate.bossWaves.min, 0)}  median ${fmt(aggregate.bossWaves.median, 0)}  mean ${fmt(aggregate.bossWaves.mean)}  max ${fmt(aggregate.bossWaves.max, 0)}`);
     console.log(`merges   min ${fmt(aggregate.merges.min, 0)}  median ${fmt(aggregate.merges.median, 0)}  mean ${fmt(aggregate.merges.mean)}  max ${fmt(aggregate.merges.max, 0)}`);
     console.log(`top tier histogram: ${Object.entries(tierHistogram).map(([k, v]) => `${k}:${v}`).join('  ')}`);
     if (failures > 0) {

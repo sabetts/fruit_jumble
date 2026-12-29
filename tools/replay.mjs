@@ -70,7 +70,7 @@ state fingerprint. Any engine/RNG change that alters outcomes will fail the chec
 
 function printSummary(label, summary, run, hash) {
   console.log(
-    `${label}: ${summary.status}  time=${summary.time}s  batches=${summary.batches}  merges=${summary.merges}  score=${summary.score}  top=${summary.maxTierName}  bodies=${summary.bodies}`
+    `${label}: ${summary.status}  time=${summary.time}s  batches=${summary.batches}  boss=${summary.bossRound}  merges=${summary.merges}  score=${summary.score}  top=${summary.maxTierName}  bodies=${summary.bodies}`
   );
   console.log(
     `  steps=${run.steps}  actions=${run.actionsRun === undefined ? run.actions.length : run.actionsRun}  stateHash=${hash}`
